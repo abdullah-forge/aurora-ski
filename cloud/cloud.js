@@ -140,10 +140,15 @@ void main(){
   const act = job => async e => { e?.preventDefault?.(); if (busy) return; busy = true; tellMe('One moment'); lock(); let say = ''; try { say = await job(e) || ''; } catch (x) { say = why(x); } busy = false; paint(true); tellMe(say); };
   const lock = () => { for (const b of box.querySelectorAll('.who button')) b.disabled = busy; };
   const hush = () => tellMe(win && !view && !me ? 'Finish in the Google window. If you cannot see it, press Sign in with Google again.' : '');
-  async function google() {                             // Google's window can end up behind this one, so nothing is locked while it is open: another press closes it and opens a new one, and email works too
-    if (busy) return; const mine = ++ask; win = true; hush(); let u, say = '';
-    try { const B = await ready(); u = (await B.signInWithPopup(auth, new B.GoogleAuthProvider())).user; } catch (x) { say = why(x); }
-    if (mine === ask) win = false; if (u) act(async () => { await entered(u); return welcome(); })(); else if (mine === ask && !view && !me) tellMe(say);
+  const realOpen = window.open; let pop = null, placed = false;   // pop: the window that opened at the press; placed: Google's page is in it
+  async function google(w) {                            // Google's window can end up behind this one, so nothing is locked while it is open: another press closes it and opens a new one, and email works too
+    if (busy) return w?.close(); pop?.close(); pop = w; hush(); if (win && !placed) return;   // the sign-in code is still on its way: it will use the newest window
+    const mine = ++ask; win = true; placed = false; hush(); let u, say = '';
+    try {
+      const B = await ready(); window.open = (...a) => { window.open = realOpen; placed = true; if (!pop) return realOpen.apply(window, a); try { pop.location.replace(a[0]); } catch {} return pop; };   // Firebase asks for a window here and gets the one that is open already
+      u = (await B.signInWithPopup(auth, new B.GoogleAuthProvider())).user;
+    } catch (x) { say = why(x); }
+    if (mine === ask) { win = false; window.open = realOpen; pop?.close(); pop = null; } if (u) act(async () => { await entered(u); return welcome(); })(); else if (mine === ask && !view && !me) tellMe(say);
   }
   const btn = (text, job, cls = '') => el('button', { type: 'button', textContent: text, className: cls, onclick: job });
   const go = v => () => { view = v; paint(); hush(); box.querySelector('.who input')?.focus(); };
@@ -162,7 +167,7 @@ void main(){
       const enter = make => act(async () => { if (!mail.checkValidity()) return WORDS['invalid-email']; if (pass.value.length < 8) return make ? WORDS['weak-password'] : 'Write your password. It has at least 8 characters.'; const B = await ready(), r = await B[make ? 'createUserWithEmailAndPassword' : 'signInWithEmailAndPassword'](auth, mail.value.trim(), pass.value); await entered(r.user); return welcome(); });
       return [el('form', { onsubmit: enter(false) }, el('label', {}, 'Email', mail), el('label', {}, 'Password, at least 8 characters', pass), el('div', { className: 'btns' }, el('button', { textContent: 'Sign in' }), btn('Create account', enter(true)))), el('div', { className: 'btns', style: 'margin-top:8px' }, btn('Forgot password', act(async () => { if (!mail.checkValidity()) return 'Write your email first, then press Forgot password.'; await (await ready()).sendPasswordResetEmail(auth, mail.value.trim()); return 'If this email has an account, a message to set a new password is on its way. Look in the spam folder too.'; }), 'plain'), btn('Back', go(''), 'plain')), small()];
     }
-    const g = btn('', google, 'g'); g.innerHTML = $('google').innerHTML;   // the same words and picture as on the title
+    const g = btn('', () => google(early()), 'g'); g.innerHTML = $('google').innerHTML;   // the same words and picture as on the title
     return [el('p', { textContent: (save.top ? 'Sign in to put your ' + m(save.top) + ' on the board' : 'Sign in to be on the board') + ' and to keep your progress on all your devices. The game works the same without it.' }), el('div', { className: 'btns' }, g, btn('Use email', go('email'))), small()];
   }
   const welcome = () => view === 'name' ? '' : `Welcome back, ${name}.`;
@@ -192,5 +197,5 @@ void main(){
     shown = ' '; box.showModal(); paint(); hush(); paintWood().catch(() => {});
     ready().then(async () => { if (me && !name) { const mine = await db('users/' + me.uid); name = mine?.n || ''; } if (me && name) await sync(); }).catch(e => { const t = why(e); if (!busy && t !== WORDS['network-request-failed']) tellMe(t); }).then(() => { if (!busy) paint(); });   // the sign-in code comes now, because a browser opens Google's window only right after a press
   }
-  return { open, google: () => { open(); google(); }, sync: () => sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
+  return { open, google: w => { open(); google(w); }, sync: () => sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
 })();

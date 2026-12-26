@@ -205,8 +205,9 @@ for (const i of [2, 3, 4]) $('s' + i).onclick = () => press(false, false, i);
 
 // --- the leaderboard and the sign-in live in cloud.js, which comes only when somebody opens the board or is signed in. A build without cloud/config.json and a downloaded page have neither
 const CLOUD = '/*CLOUD*/'; let club;
-const cloud = job => (club ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: CLOUD, onload: ok, onerror: no })))).then(() => Cloud[job](), () => { club = 0; if (job !== 'sync') { $('how').textContent = 'The leaderboard needs internet. Your runs are kept on this device.'; $('how').hidden = false; fit(); } });
-$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => cloud('google'); if ($('board').hidden) save.on = 0;
+const cloud = (job, w) => (club ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: CLOUD, onload: ok, onerror: no })))).then(() => Cloud[job](w), () => { club = 0; w?.close(); if (job !== 'sync') { $('how').textContent = 'The leaderboard needs internet. Your runs are kept on this device.'; $('how').hidden = false; fit(); } });
+const early = () => { const w = navigator.standalone ? null : window.open('', '', `popup,width=500,height=600,left=${screenX + outerWidth / 2 - 250 | 0},top=${screenY + 60}`); w?.document.write('<title>Google</title><body style="font:18px system-ui;text-align:center;padding-top:40vh">One moment'); return w; };   // Google's window opens at the press itself: a browser blocks one that comes seconds later, when the sign-in code has arrived. (An installed game on an iPhone opens it in another way, by itself)
+$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => cloud('google', early()); if ($('board').hidden) save.on = 0;
 
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
