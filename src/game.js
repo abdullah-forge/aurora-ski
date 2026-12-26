@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id), cv = $('cv');
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const APPLE = /Apple/.test(navigator.vendor); let ask = null;   // Safari and other iPhone browsers; the browser's own install question
-const RETRY = 500;                                    // ms after a loss before a press restarts: fast, but a jump pressed a moment too late does not skip the result
+const RETRY = 500;                                    // ms after a loss before a press restarts: fast, but a jump pressed a moment too late does not skip the result.
 const GENTLE = { ...RULES, pace: 1.06, snow: 126, snowUp: 1.02 };   // after two short runs in a row the danger is a little slower, until you get past 400 m again
 
 // --- save: one small key; the game still works when storage is blocked
@@ -158,6 +158,12 @@ function press(d = state === 'title' || daily, again = true, from = 0) {   // st
   if (!save.mute) audio(); if (state === 'play') return false;
   if (state === 'pause') { load(); state = 'play'; back0 = clock; screen(); wake(); guard(); } else if (state === 'title' || performance.now() - lostAt > rest) { if (state === 'title' || !renew()) begin(d, again, from); } else rest = 900; return true;
 }
+// On a phone the buttons of the result can come up right under a thumb that is still jumping, and its next tap would throw the result away. So where the last taps of the run were, they answer only after the finger has rested for 0.9 seconds, or 2.5 seconds after the loss. Everywhere else they answer at once
+let taps = []; for (const k of ['pointerdown', 'click']) addEventListener(k, e => {
+  const t = performance.now(), down = k !== 'click'; if (state === 'play' && down) taps = [e, ...taps].slice(0, 4);
+  if (state !== 'over' || !touch || !$('panel').contains(e.target) || t - lostAt > 900 || !taps.some(s => Math.hypot(s.clientX - e.clientX, s.clientY - e.clientY) < 60)) return;
+  if (clock - overAt < 2.5) lostAt = t; if (!down) e.stopPropagation();
+}, true);
 const over = (id, e) => { const q = $(id).getBoundingClientRect(), r = q.width / 2; return q.width && Math.hypot(e.clientX - q.x - r, e.clientY - q.y - r) < r + 12; };
 const grip = (e, far) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, v: 0, up: false, down: false, calm: 0, far: 0, t: far ? 0 : e.timeStamp });
 function move(e) {

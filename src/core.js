@@ -5,8 +5,9 @@ const STEP = 1 / 120;
 const RULES = {                    // tuned with tools/sim.js
   pull: 520, fall: 640,            // push down the slope; gravity in the air
   drag: .0021, tuck: .00118, brake: .009, airDrag: .0007, minSpeed: 70,   // air drag standing, tucked, braking, flying
-  side: .74, sideMin: 125, sideMax: 300, grip: 10, airGrip: 4,             // sideways speed as a part of forward speed, its limits, and how fast it answers
+  side: .74, sideMin: 125, sideMax: 300, grip: 10, airGrip: 4, bite: 1.7,  // sideways speed as a part of forward speed, its limits, how fast it answers, and how much faster when you turn round
   jump: 215, early: .13, late: .11, float: .55, floatTime: .3,            // jump speed; a press may come this early or late; holding the button makes the jump higher
+  hang: 60, light: .6, sink: 700,  // while you hold the button: near the top, where you rise or fall slower than `hang`, gravity is only this part of itself and you steer as on the snow; the fastest fall
   lip: 70,                         // extra lift when leaving a ramp
   boost: 340, burn: .38, spark: .05, flight: .1, least: .27, fuel: .5,    // booster push; fuel used per second; refill per crystal and per second of flight; least fuel to start (one full tap); fuel at the start
   tap: .7, after: .4, shield: .8, ram: .04, calm: 400,   // one tap boosts at least this long; after it the skier still breaks through things for `after` seconds, or `shield` seconds while faster than `calm`; fuel each one costs
@@ -131,7 +132,8 @@ class Run {
 
     // sideways: a quarter of every bend is followed by itself, the rest is up to the player
     const want = steer * limit(this.vx * R.side, R.sideMin, R.sideMax) * (this.up && !this.down ? .72 : 1) + this.bend.slope(this.x) * this.vx * .25 + this.wind(this.x);
-    this.vz += (want - this.vz) * Math.min(1, (this.air ? R.airGrip : R.grip) * d);
+    const hang = this.air && this.jumpKey && !lies && Math.abs(this.vy - m * this.vx) < R.hang;
+    this.vz += (want - this.vz) * Math.min(1, (this.air && !hang ? R.airGrip : R.grip) * (steer * this.vz < 0 ? R.bite : 1) * d);
     this.z += this.vz * d; this.x += this.vx * d;
     const mid = this.bend.at(this.x), W = this.half(this.x), u = this.z - mid, s = u < 0 ? -1 : 1;
     if (u * s > W) { this.vz -= s * (u * s - W) * 95 * d; if (u * s > W + 15) { this.z = mid + s * (W + 15); this.vz = this.bend.slope(this.x) * this.vx; } }   // deep snow at the edge pushes back
@@ -141,7 +143,7 @@ class Run {
     const slope = this.slope(this.x, this.z);
     if (this.wantJump > 0 && !lies && !this.rise && (!this.air || this.since < R.late)) { this.vy = Math.max(this.vy, slope * this.vx) + R.jump; this.wantJump = 0; this.rise = d; this.jumped = true; this.y += .5; }
     if (this.rise) { this.rise += d; if (!this.jumpKey || this.rise > R.floatTime) this.rise = 9; }
-    this.vy -= R.fall * (this.rise && this.rise < 9 ? R.float : 1) * d; this.y += this.vy * d;
+    this.vy = Math.max(this.vy - R.fall * (this.rise && this.rise < 9 ? R.float : hang ? R.light : 1) * d, -R.sink); this.y += this.vy * d;
     const g = this.ground(this.x, this.z), was = this.onRamp; this.onRamp = this.y <= g + 2 && !!this.ramp(this.x, this.z);
     if (this.y <= g && this.vy <= slope * this.vx + 1) {
       if (this.flight > .4) { this.landed = this.flight; this.fuel = Math.min(1, this.fuel + R.flight * this.flight); if (this.flight > .6 && !lies) { this.combo++; this.flights++; } }

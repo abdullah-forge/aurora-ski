@@ -27,6 +27,15 @@ test('a jump pressed a moment too early or too late still works', () => {
   const q = new Run(5); q.step(); q.y += 3; q.air = true; q.since = .08; q.press('jump', true); q.step(); assert.ok(q.jumped, 'late');
   const w = new Run(5); w.step(); w.y += 30; w.air = true; w.since = .5; w.press('jump', true); w.step(); assert.ok(!w.jumped, 'no jump from the sky');
 });
+test('turning round bites: it is quicker, and the slide the wrong way is half as long', () => {
+  const swing = bite => { const r = new Run(5, { ...RULES, bite }), clear = () => { r.items = []; r.ramps = []; r.steer = r.n < 60 ? 1 : -1; r.step(); }; while (r.n < 60) clear(); const z = r.z; let far = 0, n = 0; while (r.vz > -90 && n < 99) { clear(); n++; far = Math.max(far, r.z - z); } return [n * STEP, far]; }, [t, far] = swing(RULES.bite), [t1, far1] = swing(1);
+  assert.ok(t < t1 * .9 && far < far1 * .6, `${t} s and ${far}, without it ${t1} s and ${far1}`);
+});
+test('holding the jump floats a little at the top, a tap does not, and no fall is faster than the limit', () => {
+  const fly = (hold, rules) => { const r = new Run(5, rules); let air = 0; for (let i = 0; i < 260; i++) { r.items = []; r.ramps = []; r.press('jump', i > 60 && (i - 60) * STEP < hold); r.step(); if (r.air) air += STEP; } return air; }, flat = { ...RULES, light: 1 };
+  near(fly(.1), fly(.1, flat), .001, 'a tap'); const more = fly(1) - fly(1, flat); assert.ok(more > .06 && more < .25, 'floats longer by ' + more);
+  const r = new Run(5); r.y += 3000; r.air = true; let low = 0; for (let i = 0; i < 400; i++) { r.step(); low = Math.min(low, r.vy); } near(low, -RULES.sink, 1, 'fastest fall');
+});
 test('a tree throws you down once, the booster breaks it, and a fall never takes the run', () => {
   const at = boost => { const r = new Run(5); r.items = [{ k: 'tree', x: 60, u: 0, z: 0, y: r.ground(60, 0), r: 5, h: 70, id: 0 }]; r.fuel = 1; let falls = 0, broke = 0; for (let i = 0; i < 240; i++) { r.press('boost', boost); r.step(); if (r.hit) r.how === 'fall' ? falls++ : broke++; } return [falls, broke, r.dead]; };
   assert.deepStrictEqual(at(false), [1, 0, false]); assert.deepStrictEqual(at(true), [0, 1, false]);
