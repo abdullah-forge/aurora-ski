@@ -99,7 +99,7 @@ void main(){
   }
 
   // --- the window: a race board that hangs on two chains, with a plank for each skier. Your part below it is a start number of cloth
-  const CSS = `#club{overflow:visible;width:min(480px,calc(100vw - 20px));max-width:none;max-height:none;padding:0;border:0;background:none;color:#fff6e4;font:16px/1.45 system-ui,"Segoe UI",sans-serif;text-align:left;margin:auto;top:26px;transform-origin:50% -50vh}
+  const CSS = `#club{-webkit-user-select:none;user-select:none;overflow:visible;width:min(480px,calc(100vw - 20px));max-width:none;max-height:none;padding:0;border:0;background:none;color:#fff6e4;font:16px/1.45 system-ui,"Segoe UI",sans-serif;text-align:left;margin:auto;top:26px;transform-origin:50% -50vh}
 #club .in{display:flex;flex-direction:column;max-height:calc(100dvh - 58px);overflow:auto;overscroll-behavior:contain;padding:9px;border-radius:5px;background:var(--back,none) 0 -46px/100% 368px,#4a2b17;background-color:#53301a;background-blend-mode:multiply;box-shadow:inset 0 2px 1px #ffd9a040,inset 0 -3px 3px #0009,inset 2px 0 2px #ffd9a026,inset -2px 0 2px #0007,0 2px 3px #000a,0 26px 50px #000b;scrollbar-width:thin;scrollbar-color:#c79a62 #0000}
 #club .in>*{flex:none}#club .in>ol{flex:0 1 auto}
 #club::backdrop{background:#050d24a6}
@@ -140,9 +140,9 @@ void main(){
   const act = job => async e => { e?.preventDefault?.(); if (busy) return; busy = true; tellMe('One moment'); lock(); let say = ''; try { say = await job(e) || ''; } catch (x) { say = why(x); } busy = false; paint(true); tellMe(say); };
   const lock = () => { for (const b of box.querySelectorAll('.who button')) b.disabled = busy; };
   const hush = () => tellMe(win && !view && !me ? 'Finish in the Google window. If you cannot see it, press Sign in with Google again.' : '');
-  const realOpen = window.open; let pop = null, placed = false;   // pop: the window that opened at the press; placed: Google's page is in it
+  const realOpen = window.open; let pop = null, placed = false, presses = 0;   // pop: the window that opened at the press; placed: Google's page is in it
   async function google(w) {                            // Google's window can end up behind this one, so nothing is locked while it is open: another press closes it and opens a new one, and email works too
-    if (busy) return w?.close(); pop?.close(); pop = w; hush(); if (win && !placed) return;   // the sign-in code is still on its way: it will use the newest window
+    const n = ++presses; if (w instanceof Promise) tellMe('One moment'); w = await w; if (busy || n !== presses) return w?.close(); pop?.close(); pop = w; hush(); if (win && !placed) return;   // the sign-in code is still on its way: it will use the newest window
     const mine = ++ask; win = true; placed = false; hush(); let u, say = '';
     try {
       const B = await ready(); window.open = (...a) => { window.open = realOpen; placed = true; if (!pop) return realOpen.apply(window, a); try { pop.location.replace(a[0]); } catch {} return pop; };   // Firebase asks for a window here and gets the one that is open already
