@@ -36,7 +36,7 @@ function tally(end) {                                  // the metres so far coun
 }
 function finish() {
   unguard();
-  state = 'over'; overAt = clock; lostAt = performance.now(); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); if (save.on) cloud('sync');
+  state = 'over'; overAt = clock; lostAt = performance.now(); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
 // the places: name, what we say about it before you have been there, and who waits there
@@ -355,9 +355,9 @@ if (gl) {
 } else screen();
 requestAnimationFrame(() => performance.mark('playable'));
 
-// sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question
-let kept, newer = false, stay = false;               // stay: a sign-in or the install question is open, so the page must not go away by itself
-const sw = navigator.serviceWorker, askNew = () => kept?.update().catch(() => {}), arrived = async e => { const k = (await caches.keys()).filter(k => k.startsWith('aurora-ski-')), me = document.querySelector('meta[name=version]').content; newer = k.some(k => k !== me) && (!!e || !k.includes(me)); soon(); };   // the browser says so (e) while the old copy is still being deleted; without e, a newer one is here when only another version is kept
+// sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question. With no internet it asks again every 15 seconds
+let kept, again, newer = false, stay = false;               // stay: a sign-in or the install question is open, so the page must not go away by itself
+const sw = navigator.serviceWorker, askNew = () => { clearTimeout(again); kept?.update().catch(() => again = setTimeout(askNew, 15e3)); }, arrived = async e => { const k = (await caches.keys()).filter(k => k.startsWith('aurora-ski-')), me = document.querySelector('meta[name=version]').content; newer = k.some(k => k !== me) && (!!e || !k.includes(me)); soon(); };   // the browser says so (e) while the old copy is still being deleted; without e, a newer one is here when only another version is kept
 if (sw) sw.oncontrollerchange = arrived;
 function renew() { if (!newer || document.querySelector('dialog[open]') || Date.now() - (sessionStorage.renewed || 0) < 6e4) return false; sessionStorage.renewed = Date.now(); location.reload(); return true; }   // at most once a minute: for a short time a host can send the old and the new version in turn
 function soon() { if (state === 'title' && !stay) renew(); }   // never in a run; after one, the next press brings the new version

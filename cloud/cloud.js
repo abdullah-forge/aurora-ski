@@ -3,6 +3,15 @@
 const Cloud = (() => {
   const C = /*CONFIG*/{}, SDK = 'https://www.gstatic.com/firebasejs/13.5.1/', TOP = 20;
   let F, auth, me = null, name = '', tab = 'day', view = '', busy = false, box, turn = 0, shown = '', ask = 0, win = false;   // ask: the newest press of the Google button; win: Google's window is open; F: Firebase's sign-in functions; me: who is signed in; view: which form is open; shown: what the lower half was last drawn for
+  // This file always comes from the server, so it also reaches a device that kept an old game and does not change it by itself. Then the old copy goes and the page loads again: only when the server really has the new page, at most once a minute, never in a run
+  const V = 'aurora-ski-/*VERSION*/', have = document.querySelector('meta[name=version]').content;
+  async function fresh() {
+    if (have === V || Date.now() - (sessionStorage.renewed || 0) < 6e4) return false;
+    try {
+      const r = await fetch('./', { cache: 'no-store', signal: AbortSignal.timeout(15000) }); if (!(await r.text()).includes(V) || state === 'play' || state === 'pause') return false; sessionStorage.renewed = Date.now();
+      for (const k of await caches.keys()) if (k.startsWith('aurora-ski-')) await caches.delete(k); await (await navigator.serviceWorker.getRegistration())?.unregister(); location.reload(); return true;
+    } catch { return false; }
+  }
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
   const db = async (at, method = 'GET', body, own = true, query = '') => {
     const key = own ? 'auth=' + await me.getIdToken() : '', r = await fetch(`${C.databaseURL}/${at}.json?${[key, query].filter(Boolean).join('&')}`, { method, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) });
@@ -152,7 +161,7 @@ void main(){
   }
   const btn = (text, job, cls = '') => el('button', { type: 'button', textContent: text, className: cls, onclick: job });
   const go = v => () => { view = v; paint(); hush(); box.querySelector('.who input')?.focus(); };
-  const small = () => el('p', { className: 'small' }, 'Only the name you choose and your metres are public. ', el('a', { href: C.privacy, target: '_blank', rel: 'noopener', textContent: 'Privacy' }));
+  const small = () => el('p', { className: 'small' }, 'Only the name you choose and your metres are public. ', el('a', { href: C.privacy, target: '_blank', rel: 'noopener', textContent: 'Privacy' }), '. Version ' + have.slice(11, 17));
 
   function who() {                                      // the lower half: sign in, choose a name, or your account
     if (me && (view === 'name' || !name)) {
@@ -197,5 +206,5 @@ void main(){
     shown = ' '; box.showModal(); paint(); hush(); paintWood().catch(() => {});
     ready().then(async () => { if (me && !name) { const mine = await db('users/' + me.uid); name = mine?.n || ''; } if (me && name) await sync(); }).catch(e => { const t = why(e); if (!busy && t !== WORDS['network-request-failed']) tellMe(t); }).then(() => { if (!busy) paint(); });   // the sign-in code comes now, because a browser opens Google's window only right after a press
   }
-  return { open, google: w => { open(); google(w); }, sync: () => sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
+  return { open: async () => { if (!await fresh()) open(); }, google: w => { open(); google(w); }, sync: async () => state === 'title' && (typeof stay === 'undefined' || !stay) && await fresh() || sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
 })();

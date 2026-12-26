@@ -45,7 +45,7 @@ This needs an `https` address, like the one above. It does not work from a file 
 - **iPhone, iPad:** open it in Safari, tap Share, then Add to Home Screen. Open the app once while online.
 - **Windows, Mac, Linux:** press "Install app" in Chrome or Edge. In Safari on a Mac: File, then Add to Dock.
 
-After that it opens from its own icon and works with no internet. A new version comes by itself a moment after you open the game, never in the middle of a run.
+After that it opens from its own icon and works with no internet. A new version comes by itself a moment after you open the game, never in the middle of a run. The leaderboard says which version you have; opening it also brings the newest one.
 
 To publish, put the whole `dist` folder on any static host.
 

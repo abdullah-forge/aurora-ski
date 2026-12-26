@@ -15,6 +15,6 @@ for (const s of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('vm
 const app = path.join(root, 'src/app'), out = path.resolve(root, process.env.OUT || 'dist'), files = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'shot-phone.jpg', 'shot-laptop.jpg'], h = require('crypto').createHash('sha256').update(page).update(rd('app/sw.js')); for (const f of files) h.update(fs.readFileSync(path.join(app, f)));
 const version = h.digest('hex').slice(0, 10), stamp = t => t.replace('/*VERSION*/', version), html = stamp(page);
 fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'index.html'), html); fs.writeFileSync(path.join(out, 'sw.js'), stamp(rd('app/sw.js'))); for (const f of files) fs.copyFileSync(path.join(app, f), path.join(out, f));
-if (club) fs.writeFileSync(path.join(out, 'cloud.js'), club); else fs.rmSync(path.join(out, 'cloud.js'), { force: true });
+if (club) fs.writeFileSync(path.join(out, 'cloud.js'), stamp(club)); else fs.rmSync(path.join(out, 'cloud.js'), { force: true });
 const gz = z.gzipSync(html, { level: 9 }).length; console.log(`version ${version}, dist/index.html ${html.length} bytes, ${gz} gzip (limit ${LIMIT})`);
 if (gz > LIMIT) { console.error('Too big'); process.exit(1); }
