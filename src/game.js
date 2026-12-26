@@ -36,7 +36,7 @@ function tally(end) {                                  // the metres so far coun
 }
 function finish() {
   unguard();
-  state = 'over'; overAt = clock; lostAt = performance.now(); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
+  state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
 // the places: name, what we say about it before you have been there, and who waits there
@@ -158,7 +158,7 @@ function press(d = state === 'title' || daily, again = true, from = 0) {   // st
   if (!save.mute) audio(); if (state === 'play') return false;
   if (state === 'pause') { load(); state = 'play'; back0 = clock; screen(); wake(); guard(); } else if (state === 'title' || performance.now() - lostAt > rest) { if (state === 'title' || !renew()) begin(d, again, from); } else rest = 900; return true;
 }
-// On a phone the buttons of the result can come up right under a thumb that is still jumping, and its next tap would throw the result away. So where the last taps of the run were, they answer only after the finger has rested for 0.9 seconds, or 2.5 seconds after the loss. Everywhere else they answer at once
+// On a phone the buttons of the result can come up right under a thumb that is still jumping, and its next tap would throw the result away. So where the taps of its last 2 seconds were, they answer only after the finger has rested for 0.9 seconds, or 2.5 seconds after the loss. Everywhere else they answer at once
 let taps = []; for (const k of ['pointerdown', 'click']) addEventListener(k, e => {
   const t = performance.now(), down = k !== 'click'; if (state === 'play' && down) taps = [e, ...taps].slice(0, 4);
   if (state !== 'over' || !touch || !$('panel').contains(e.target) || t - lostAt > 900 || !taps.some(s => Math.hypot(s.clientX - e.clientX, s.clientY - e.clientY) < 60)) return;
