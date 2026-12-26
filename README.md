@@ -18,7 +18,7 @@ After a run, "Share this run" makes a picture for your WhatsApp or Instagram sta
 
 | | Laptop | Phone |
 |---|---|---|
-| Turn | Left and Right, or A and D | Drag left or right, anywhere |
+| Turn | Left and Right, or A and D | Slide a finger left or right, anywhere: you go as far as it goes, and stop where it stops |
 | Go faster | Up, or W | Push the same finger up |
 | Slow down | Down, or S | Pull it down |
 | Jump (hold to jump higher) | Space, or J | Jump button, or a quick tap |

@@ -24,7 +24,7 @@ let chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the
 let trial = false;                                    // a better picture is being tried again
 function begin(isDaily, again, from) {
   load(); const up = best >= 0 && level > best && !gl.isContextLost(); trial = up || trial && clock < 4; if (up) { level--; slow = was = 0; targets(); }   // after a slow moment the picture climbs back, one step a run
-  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
+  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
 }
 function tally(end) {                                  // the metres so far count, also at a pause: a phone may close a paused game
   const s = run.score; load();
@@ -69,7 +69,7 @@ function fit() { const p = $('panel'); p.style.zoom = 1; p.style.zoom = Math.min
 function screen() {
   const t = (id, s) => { $(id).textContent = s; $(id).hidden = !s; };
   $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
-  if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Drag to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', 'Press anywhere to ski'); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
+  if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Slide to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', 'Press anywhere to ski'); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
   if (state === 'pause') { t('big', 'Paused'); t('l1', ''); t('l2', touch ? '' : 'If a key does nothing on your keyboard: A and D also turn, J also jumps, E also boosts.'); t('l3', 'Press anywhere to go on'); }
   if (state === 'over') {
     t('big', m(run.score)); const best = daily ? save.best : save.top;
@@ -140,15 +140,18 @@ function blow() {
 
 // --- input: keys, or one thumb to turn and two buttons
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', KeyQ: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyZ: 'jump', KeyJ: 'jump', KeyX: 'boost', KeyE: 'boost', KeyK: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost' };   // twins, because many keyboards lose a third key; Shift is not advertised: Windows opens a question after five presses
-const held = new Map(); let burn = 0, stick = null, touch = matchMedia('(pointer: coarse)').matches;   // held: which finger or key does what; burn: one tap on Boost, 1 is asked for, 2 is burning; stick: the thumb that turns, wherever it is. Nothing is drawn for it
+const held = new Map(); let burn = 0, stick = null, lane = null, touch = matchMedia('(pointer: coarse)').matches;   // held: which finger or key does what; burn: one tap on Boost, 1 is asked for, 2 is burning; stick: the thumb that turns, wherever it is. Nothing is drawn for it. lane: where across the run a finger has sent the skier; a mouse has none, it works like a joystick
 const tapped = new Set(), hold = (id, what) => { held.set(id, what); if (state === 'play') tapped.add(what); };   // tapped: pressed since the last step, so even the shortest press counts
 const on = what => { if (tapped.delete(what)) return true; for (const v of held.values()) if (v === what) return true; return false; };
-function drop(keep) { tapped.clear(); for (const [id, k] of held) if (!keep || !(id in KEYS) || k === 'jump' || k === 'boost') held.delete(id); stick = null; if (!keep) burn = 0; if (run) { run.steer = 0; run.up = run.down = false; run.press('jump', false); run.press('boost', false); } }
+function drop(keep) { tapped.clear(); for (const [id, k] of held) if (!keep || !(id in KEYS) || k === 'jump' || k === 'boost') held.delete(id); stick = null; if (!keep) burn = 0, lane = null; if (run) { run.steer = 0; run.up = run.down = false; run.press('jump', false); run.press('boost', false); } }
+const across = () => run.z - run.bend.at(run.x);         // 0 is the middle of the run
 function drive() {                                      // once per step: what is pressed becomes what the skier does
   let want = 0; for (const v of held.values()) if (v === 'left') want = -1; else if (v === 'right') want = 1;   // the newest key wins
-  if (stick) { want = stick.v; stick.calm = Math.abs(want) < .15 ? stick.calm + STEP : 0; }
-  const e = want - run.steer, most = stick ? STEP / .05 : STEP / (want === 0 || want * run.steer < 0 ? .09 : .13); run.steer += clamp(e, -most, most);
-  run.up = on('up') || !!stick && !stick.down && (stick.up || stick.calm > .4); run.down = on('down') || !!stick && stick.down; run.press('jump', on('jump'));
+  if (want) lane = null; else if (stick) want = stick.v;
+  if (lane !== null) { const d = lane - across(); want = clamp((d - (run.vz - run.bend.slope(run.x) * run.vx) * .1) / 12, -1, 1); if (!stick && Math.abs(d) < 3) lane = null; }   // the skier goes as far as the finger went and stops there; after a quick swipe the way is finished without it
+  if (stick) stick.calm = Math.abs(want) < .15 ? stick.calm + STEP : 0;
+  const e = want - run.steer, most = stick || lane !== null ? STEP / .05 : STEP / (want === 0 || want * run.steer < 0 ? .09 : .13); run.steer += clamp(e, -most, most);
+  run.up = on('up') || !!stick && !stick.down && (stick.up && Math.abs(want) < .5 || stick.calm > .4); run.down = on('down') || !!stick && stick.down; run.press('jump', on('jump'));
   if (run.boosting) burn &&= 2; else if (burn > 1 || burn && run.boostKey) burn = 0;   // it burns until the booster is empty, you fall, or you tap again. A tap while you lie in the snow counts when you are up
   const b = on('boost') || burn > 0 && run.out <= 0; if (b && !run.boostKey && !run.boosting && run.fuel <= run.R.least) { tone(120, .12, .12, 'square', 90); for (const id of ['fuelbar', 'bb']) $(id).animate?.([{ translate: '-6px' }, { translate: '6px' }, { translate: '0' }], { duration: 90, iterations: 3 }); } run.press('boost', b);   // empty: say so
 }
@@ -165,11 +168,12 @@ let taps = []; for (const k of ['pointerdown', 'click']) addEventListener(k, e =
   if (clock - overAt < 2.5) lostAt = t; if (!down) e.stopPropagation();
 }, true);
 const over = (id, e) => { const q = $(id).getBoundingClientRect(), r = q.width / 2; return q.width && Math.hypot(e.clientX - q.x - r, e.clientY - q.y - r) < r + 12; };
-const grip = (e, far) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, v: 0, up: false, down: false, calm: 0, far: 0, t: far ? 0 : e.timeStamp });
+const grip = (e, far) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientY, x0: e.clientX, y0: e.clientY, v: 0, up: false, down: false, calm: 0, far: 0, t: far ? 0 : e.timeStamp });
 function move(e) {
   if (state === 'play' && e.pointerType === 'mouse') { if (e.buttons & 2) held.set('right button', 'boost'); else held.delete('right button'); if (!(e.buttons & 1)) release(e); else if (!stick) stick = grip(e, e.button ? 99 : 0); }   // a second mouse button arrives as a move
   if (state === 'play' && !stick && e.pointerType !== 'mouse' && e.buttons && !held.has(e.pointerId) && !over('bj', e) && !over('bb', e)) stick = grip(e, 99);   // the finger that started the run steers too
-  const s = stick; if (!s || s.id !== e.pointerId) return; const full = 44 / (+save.pads?.turn || 1); let dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > full) { s.x += dx - Math.sign(dx) * full; dx = Math.sign(dx) * full; } if (Math.abs(dy) > 76) { s.y += dy - Math.sign(dy) * 76; dy = Math.sign(dy) * 76; }   // the centre follows the thumb, so turning back is instant
+  const s = stick; if (!s || s.id !== e.pointerId) return; if (e.pointerType !== 'mouse') { const u = across(), w = run.half(run.x), a = e.clientX - s.x, b = e.clientY - s.last; lane = clamp(clamp((lane ?? u) + a * .8 * (+save.pads?.turn || 1), u - 60, u + 60), -w, w); if (Math.abs(a) > Math.abs(b)) s.y += b; s.x += a; s.last += b; }   // a thumb swings in an arc: what it sinks or climbs on the way to the side is no wish to brake or to go faster
+  const full = 44 / (+save.pads?.turn || 1); let dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > full) { s.x += dx - Math.sign(dx) * full; dx = Math.sign(dx) * full; } if (Math.abs(dy) > 76) { s.y += dy - Math.sign(dy) * 76; dy = Math.sign(dy) * 76; }   // the centre follows the thumb, so turning back is instant
   s.v = Math.sign(dx) * clamp((Math.abs(dx) - 6) / (full - 6), 0, 1) ** 1.3; s.down = dy > (s.down ? 28 : 46) + Math.abs(dx) * .6; s.up = dy < -30; s.far = Math.max(s.far, Math.hypot(e.clientX - s.x0, e.clientY - s.y0));
 }
 let back0 = -9;                                       // when play went on after a pause: time starts slowly, so you can find your fingers
@@ -296,7 +300,7 @@ function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
   render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
 }
-const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Drag left and right to turn'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
+const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Slide a finger: you go where it goes'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
 function learn() {                                      // each tip stays until you have done it once
   const r = run, did = { turn: Math.abs(r.steer) > .3, fast: r.n > 200 && (touch ? !!stick && stick.up : r.up), jump: r.jumped, boost: r.boosting };
   for (const [q] of TIPS) if (did[q] && !save.knows.includes(q) && (learnt[q] = (learnt[q] || 0) + 1) > (q === 'jump' ? 0 : 40)) { load(); save.knows.push(q); store(); }
