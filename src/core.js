@@ -5,7 +5,7 @@ const STEP = 1 / 120;
 const RULES = {                    // tuned with tools/sim.js
   pull: 520, fall: 640,            // push down the slope; gravity in the air
   drag: .0021, tuck: .00118, brake: .009, airDrag: .0007, minSpeed: 70,   // air drag standing, tucked, braking, flying
-  side: .74, sideMin: 125, sideMax: 300, grip: 10, airGrip: 4, bite: 1.7,  // sideways speed as a part of forward speed, its limits, how fast it answers, and how much faster when you turn round
+  side: .74, sideMin: 125, sideMax: 300, grip: 10, airGrip: 4, bite: 1.7, led: 240,  // sideways speed as a part of forward speed, its limits, how fast it answers, how much faster when you turn round, let go or follow a finger, and the least sideways speed behind a finger
   jump: 215, early: .13, late: .11, float: .55, floatTime: .3,            // jump speed; a press may come this early or late; holding the button makes the jump higher
   hang: 60, light: .6, sink: 700,  // while you hold the button: near the top, where you rise or fall slower than `hang`, gravity is only this part of itself and you steer as on the snow; the fastest fall
   lip: 70,                         // extra lift when leaving a ramp
@@ -66,7 +66,7 @@ class Run {
     this.items = []; this.sparks = []; this.ramps = []; this.way = [0, 1]; const mix = [2, 3, 4, 5], r = rng(seed ^ 99); while (mix[0]) this.way.push(mix.splice(r() * mix.length | 0, 1)[0]); this.way.push(6); while (this.way.length < STARTS.length) { const p = this.way[this.way.length - 1]; this.way.push(2 + (p - 1 + r() * 3) % 4 | 0); } this.side = this.way.map(() => r() < .5 ? -1 : 1);   // the order of the places, and on which side somebody waits in each
     this.from = from; for (this.x = 0; this.x < STARTS[from]; this.x += 500) this.grow(); this.x = this.x0 = STARTS[from]; this.at = from; this.rest = 0;
     this.vx = 150; this.vz = 0; this.vy = 0; this.air = false; this.flight = 0; this.since = 0; this.onRamp = false;
-    this.steer = 0; this.up = false; this.down = false; this.jumpKey = false; this.boostKey = false; this.wantJump = 0; this.rise = 0;   // what the player is pressing
+    this.steer = 0; this.led = false; this.up = false; this.down = false; this.jumpKey = false; this.boostKey = false; this.wantJump = 0; this.rise = 0;   // what the player is pressing
     this.fuel = rules.fuel; this.boosting = false; this.held = 0; this.ram = 0; this.tucked = 0; this.out = 0; this.safe = 0;
     this.snow = this.x - rules.gapStart; this.n = 0; this.dead = false; this.combo = 0; this.lit = 0; this.gold = 0; this.crashes = 0; this.flights = 0;
     this.landed = 0; this.got = 0; this.rich = false; this.hit = null; this.how = ''; this.jumped = false;   // what happened in this step
@@ -131,9 +131,9 @@ class Run {
     this.vx += ((this.air ? 0 : -R.pull * m / Math.sqrt(1 + m * m)) + (this.boosting ? R.boost : 0) - c * this.vx * this.vx) * d; if (this.vx < R.minSpeed) this.vx = R.minSpeed;
 
     // sideways: a quarter of every bend is followed by itself, the rest is up to the player
-    const want = steer * limit(this.vx * R.side, R.sideMin, R.sideMax) * (this.up && !this.down ? .72 : 1) + this.bend.slope(this.x) * this.vx * .25 + this.wind(this.x);
+    const want = steer * limit(this.vx * R.side, this.led ? R.led : R.sideMin, R.sideMax) * (this.up && !this.down ? .72 : 1) + this.bend.slope(this.x) * this.vx * .25 + this.wind(this.x);
     const hang = this.air && this.jumpKey && !lies && Math.abs(this.vy - m * this.vx) < R.hang;
-    this.vz += (want - this.vz) * Math.min(1, (this.air && !hang ? R.airGrip : R.grip) * (steer * this.vz < 0 ? R.bite : 1) * d);
+    this.vz += (want - this.vz) * Math.min(1, (this.air && !hang ? R.airGrip : R.grip * (steer && !this.led ? 1 : R.bite)) * (steer * this.vz < 0 ? R.bite : 1) * d);
     this.z += this.vz * d; this.x += this.vx * d;
     const mid = this.bend.at(this.x), W = this.half(this.x), u = this.z - mid, s = u < 0 ? -1 : 1;
     if (u * s > W) { this.vz -= s * (u * s - W) * 95 * d; if (u * s > W + 15) { this.z = mid + s * (W + 15); this.vz = this.bend.slope(this.x) * this.vx; } }   // deep snow at the edge pushes back

@@ -27,6 +27,10 @@ test('a jump pressed a moment too early or too late still works', () => {
   const q = new Run(5); q.step(); q.y += 3; q.air = true; q.since = .08; q.press('jump', true); q.step(); assert.ok(q.jumped, 'late');
   const w = new Run(5); w.step(); w.y += 30; w.air = true; w.since = .5; w.press('jump', true); w.step(); assert.ok(!w.jumped, 'no jump from the sky');
 });
+test('letting go stops the sideways slide, and behind a finger the skier answers sooner', () => {
+  const run = (vx, led, off) => { const r = new Run(5); let z = 0; for (let i = 0; i < 150; i++) { r.items = []; r.ramps = []; r.vx = vx; r.led = led; r.steer = i < off ? 1 : 0; if (i === off) z = r.z; r.step(); } return r.z - z; };
+  assert.ok(run(320, false, 60) < 16, 'slides on ' + run(320, false, 60)); const far = led => { const r = new Run(5); let n = 0; const z = r.z; while (r.z - z < 36 && n < 200) { r.items = []; r.ramps = []; r.vx = 180; r.led = led; r.steer = 1; r.step(); n++; } return n * STEP; }; assert.ok(far(true) < far(false) * .75, far(true) + ' and ' + far(false));
+});
 test('turning round bites: it is quicker, and the slide the wrong way is half as long', () => {
   const swing = bite => { const r = new Run(5, { ...RULES, bite }), clear = () => { r.items = []; r.ramps = []; r.steer = r.n < 60 ? 1 : -1; r.step(); }; while (r.n < 60) clear(); const z = r.z; let far = 0, n = 0; while (r.vz > -90 && n < 99) { clear(); n++; far = Math.max(far, r.z - z); } return [n * STEP, far]; }, [t, far] = swing(RULES.bite), [t1, far1] = swing(1);
   assert.ok(t < t1 * .9 && far < far1 * .6, `${t} s and ${far}, without it ${t1} s and ${far1}`);
