@@ -75,7 +75,7 @@ function screen() {
     t('big', m(run.score)); const best = daily ? save.best : save.top;
     t('l1', `The ${foe().toLowerCase()} got you. ` + (run.record ? (daily ? 'Your best today' : 'Your best ever') : best - run.score < 30 + best * .08 ? `Only ${m(best - run.score)} short of your best${daily ? ' today' : ''}` : `Best ${daily ? 'today' : 'ever'} ${m(best)}`));
     t('l2', turned || run.news[0] ? (turned && `You reached ${turned.toLowerCase()}. From now on you can start there. `) + (run.news[0] ? `New friend${run.news[1] ? 's' : ''}: ${run.news.join(', ')}` : '') : run.fuel > .5 ? `You still had booster left. Use it when the ${foe().toLowerCase()} is close` : `Crystals: ${run.lit}. Big jumps: ${run.flights}. Both fill your booster`);
-    t('l3', 'Press anywhere to ski again'); t('ask', wonder());
+    t('l3', touch ? 'Ski again' : 'Press anywhere to ski again'); t('ask', wonder());
   }
   $('mute').setAttribute('aria-pressed', save.mute); $('mute').setAttribute('aria-label', save.mute ? 'Sound is off' : 'Sound is on'); $('waves').style.display = save.mute ? 'none' : '';
   $('ask').hidden = $('show').hidden = state !== 'over'; $('map').hidden = state === 'pause'; $('install').hidden = !(ask || APPLE) || !matchMedia('(display-mode: browser)').matches; $('how').hidden = true; $('google').hidden = state !== 'title' || $('board').hidden || !!save.on;
@@ -84,13 +84,13 @@ function screen() {
 }
 
 // --- a picture of the run for your status: tall like a phone, with you in the season you reached under the whole sky you painted. Nothing is sent anywhere: the phone's own share menu opens
-let shot;                                              // ready before Share is pressed, because browsers open that menu only right after a press
+let shot;                                              // the picture as a file, for Share and Save. It must be ready before Share is pressed, because browsers open that menu only right after a press
 function card() {                                       // the empty frame opens at once, the picture follows
-  $('send').hidden = $('file').hidden = true; $('shot').removeAttribute('src'); $('card').dataset.say = 'Making your picture…'; $('card').showModal(); setTimeout(paint, 50);
+  $('send').hidden = $('file').hidden = true; $('shot').width = 1080; $('card').dataset.say = 'Making your picture…'; $('card').showModal(); setTimeout(paint, 50);
 }
 function paint() {
-  const W = 1080, H = 1920, c = document.createElement('canvas'), q = c.getContext('2d'), r = run, i = season(r.at), S = SEASONS[i], year = (r.at + 3) / 4 | 0; c.width = W; c.height = H;
-  targets(W, H); cam = pose = null; draw(1, 0, { y: r.y + 60, vy: 90, air: true, out: 0, safe: 0, over: 0, whole: 1, fade: 0, near: .4, snow: r.x - 260, puffs: [] }); q.drawImage(cv, 0, 0); targets(); cam = pose = null; draw(1, 0);   // without the old pose, or the skis would stay on the snow and the legs stretch down to it
+  const W = 1080, H = 1920, c = $('shot'), q = c.getContext('2d'), r = run, i = season(r.at), S = SEASONS[i], year = (r.at + 3) / 4 | 0; $('card').dataset.say = 'No picture this time';   // only to be read if something below fails: the picture covers it. You see it as soon as it is painted; the file takes phones some seconds more
+  targets(W, H); cam = pose = null; draw(1, 0, { y: r.y + 60, vy: 90, air: true, out: 0, safe: 0, over: 0, whole: 1, fade: 0, near: .4, snow: r.x - 260, puffs: [] }); q.fillStyle = '#050d24'; q.fillRect(0, 0, W, H); q.drawImage(cv, 0, 0); targets(); cam = pose = null; draw(1, 0);   // without the old pose, or the skis would stay on the snow and the legs stretch down to it
   const g = q.createLinearGradient(0, 1080, 0, H); g.addColorStop(0, '#050d2400'); g.addColorStop(1, '#050d24e6'); q.fillStyle = g; q.fillRect(0, 0, W, H);
   const say = (t, x, y, size, bold = 600) => { q.font = bold + ' ' + size + 'px system-ui,sans-serif'; q.fillText(t, x, y); }, X = 90, far = r.x - r.x0;
   // your way down as a line, like a track on a map, ending at you: where you were at 81 points. Its bends are drawn much stronger than they are, or it would look straight
@@ -101,7 +101,7 @@ function paint() {
   q.fillStyle = '#fff'; q.shadowColor = '#050d24'; q.shadowBlur = 24; say('Aurora', X, 250, 52, 700); say(m(r.score), X - 8, 430, 190, 800); say(`The ${S[1].toLowerCase()} got me in ${S[0].toLowerCase()}${year > 1 ? ', year ' + year : ''}`, X, 510, 48);
   [['Time', (r.time / 60 | 0) + ':' + String(r.time % 60 | 0).padStart(2, 0)], ['Top speed', Math.round(r.fast * .36) + ' km/h'], ['Longest jump', m(Math.round(r.leap / 10))]].forEach(([a, b], j) => { say(a, X + j * 320, 1600, 34, 400); say(b, X + j * 320, 1662, 58, 700); });
   say(daily ? 'Same mountain for everyone today, ' + new Date().toLocaleDateString('en', { day: 'numeric', month: 'long' }) : 'Can you get further?', X, 1750, 38); if (!location.port) say(location.host, X, 1802, 38);   // the address, but not that of a test server
-  c.toBlob(b => { if (!b) return $('card').dataset.say = 'No picture this time'; shot = new File([b], `aurora-${r.score}-m.jpg`, { type: b.type }); $('shot').src = URL.createObjectURL(b); $('file').hidden = false; $('send').hidden = !navigator.canShare?.({ files: [shot] }); }, 'image/jpeg', .9);
+  c.toBlob(b => { if (!b) return; shot = new File([b], `aurora-${r.score}-m.jpg`, { type: b.type }); $('file').hidden = false; $('send').hidden = !navigator.canShare?.({ files: [shot] }); }, 'image/jpeg', .9);
 }
 
 // --- sound: made here, no files
@@ -175,7 +175,7 @@ function pause() { drop(); if (state !== 'play') return; unguard(); state = 'pau
 cv.onpointerdown = e => {
   if (e.button && e.pointerType !== 'mouse') return; if (e.isPrimary && e.pointerType === 'touch') drop(true);   // phones can lose the end of an old touch
   e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch {} const t = e.pointerType !== 'mouse'; if (t !== touch && e.pointerType) { touch = t; if (state !== 'title') screen(); else setTimeout(screen); }
-  if (press()) return;
+  if (t && state === 'over' || press()) return;   // thumbs are still busy when a run ends: a touch beside the buttons must not take the result and its picture away
   if (stick && stick.far < 10 && stick.x > innerWidth / 2 && e.clientX < innerWidth / 2) { held.set(stick.id, ''); stick = null; }   // the right thumb just missed a button: the left one steers
   if (e.button === 2) hold('right button', 'boost'); else if (over('bb', e)) { held.set(e.pointerId, ''); burn = burn ? 0 : 1; } else if (stick || over('bj', e)) hold(e.pointerId, 'jump');
   else { stick = grip(e, 0); move(e); }
@@ -197,9 +197,9 @@ onkeydown = e => {
 onkeyup = e => { held.delete(e.code); };
 onblur = pause; document.onvisibilitychange = () => { if (document.hidden) { pause(); if (ac) ac.suspend(); } else { gone = performance.now(); wake(); if (kept) arrived(); } askNew(); };
 $('pause').onclick = () => { pause(); cv.focus(); }; for (const b of document.querySelectorAll('button')) { b.onpointerup = e => { if (!e.isPrimary) b.click(); }; b.addEventListener('click', () => { crack(2400, .05, .22, 'bandpass'); gust(4); }); }   // phones send no click for a second finger
-$('show').onclick = card; $('back').onclick = () => $('card').close(); $('card').onclose = () => { URL.revokeObjectURL($('shot').src); wake(); cv.focus(); };   // the game rests behind the picture: browsers make the file only when they have nothing else to do, and a phone never had
+$('show').onclick = card; $('l3').onclick = () => press(); $('back').onclick = () => $('card').close(); $('card').onclose = () => { wake(); cv.focus(); };   // the game rests behind the picture: browsers make the file only when they have nothing else to do, and a phone never had
 $('send').onclick = () => navigator.share({ files: [shot] }).catch(() => {});   // closing the phone's menu is no error
-$('file').onclick = () => Object.assign(document.createElement('a'), { href: $('shot').src, download: shot.name }).click();
+$('file').onclick = () => Object.assign(document.createElement('a'), { href: URL.createObjectURL(shot), download: shot.name }).click();
 $('mute').onclick = () => { const q = !save.mute; load(); save.mute = q; store(); save.mute ? hush() : audio(); screen(); cv.focus(); };
 $('today').onclick = () => press(true);
 $('fresh').onclick = () => press(false, false);
