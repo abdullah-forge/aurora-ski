@@ -20,7 +20,7 @@ const Cloud = (() => {
   const ready = () => F ||= Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js')]).then(([A, B]) => new Promise(ok => { auth = B.getAuth(A.initializeApp(C)); const stop = B.onAuthStateChanged(auth, async u => { me = u; stop(); ok(B); }); })).catch(e => { F = null; throw e; });
   const note = () => { load(); save.on = me ? 1 : 0; if (me) save.who = me.uid; store(); };
   async function entered(u) {                          // signed in just now
-    me = u; load(); if (save.who && save.who !== u.uid) save = { mute: save.mute, knows: save.knows, day: 0, best: 0, runs: [], top: 0, sea: 0, met: [] }; store(); note();   // somebody else used this device before: their progress is not yours
+    me = u; load(); if (save.who && save.who !== u.uid) save = { mute: save.mute, pads: save.pads, knows: save.knows, day: 0, best: 0, runs: [], top: 0, sea: 0, met: [] }; store(); note();   // somebody else used this device before: their progress is not yours
     const mine = await db('users/' + u.uid); name = mine?.n || ''; view = name ? '' : 'name'; if (name) await sync(); if (state === 'title') screen();
   }
   // Progress goes both ways: the best of this device and of the account. The database refuses a worse score, so what is there is read first

@@ -17,7 +17,7 @@ let prev = { x: 0, y: 0, z: 0 }, spray = [], pace = 1 / 60, slow = 0, best = 0, 
 function start(newSeed, isDaily, from = 0) {
   if (newSeed !== seed) far = isDaily ? bestOn(newSeed) : 0; leg = from - 1; saidAt = -9; turned = '';
   seed = newSeed; daily = isDaily; run = new Run(seed, save.low > 1 && isDaily != null ? GENTLE : RULES, from); const top = isDaily == null ? 0 : isDaily ? bestOn(seed) : save.top; run.goal = top > 60 ? run.x0 + top * 10 : 0;   // goal: a ribbon across the run where your best one ended
-  prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = 0; drop(true); newMountain(run); born = clock; lift = run.x;
+  prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = burn = 0; drop(true); newMountain(run); born = clock; lift = run.x;
   run.hi = save.met[5] ? run.way.map(() => -200) : []; run.news = []; if (isDaily == null) run.way.fill(0);   // hi: when each one saw you (when you know all six, they come along from the start); news: new friends. The demo shows the farthest season you have reached and no places, so it gives nothing away
 }
 let chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
@@ -68,7 +68,7 @@ function wonder() {                                     // the end of a run leav
 function fit() { const p = $('panel'); p.style.zoom = 1; p.style.zoom = Math.min(1, innerHeight / (p.getBoundingClientRect().bottom + 8)); }   // small windows and big page zoom: nothing scrolls here, so the panel shrinks until it fits
 function screen() {
   const t = (id, s) => { $(id).textContent = s; $(id).hidden = !s; };
-  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
+  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
   if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Drag to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', 'Press anywhere to ski'); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
   if (state === 'pause') { t('big', 'Paused'); t('l1', ''); t('l2', touch ? '' : 'If a key does nothing on your keyboard: A and D also turn, J also jumps, E also boosts.'); t('l3', 'Press anywhere to go on'); }
   if (state === 'over') {
@@ -140,15 +140,17 @@ function blow() {
 
 // --- input: keys, or one thumb to turn and two buttons
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', KeyQ: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump', KeyZ: 'jump', KeyJ: 'jump', KeyX: 'boost', KeyE: 'boost', KeyK: 'boost', ShiftLeft: 'boost', ShiftRight: 'boost' };   // twins, because many keyboards lose a third key; Shift is not advertised: Windows opens a question after five presses
-const held = new Map(); let stick = null, touch = matchMedia('(pointer: coarse)').matches;   // held: which finger or key does what
+const held = new Map(); let burn = 0, stick = null, touch = matchMedia('(pointer: coarse)').matches;   // held: which finger or key does what; burn: one tap on Boost, 1 is asked for, 2 is burning; stick: the thumb that turns, wherever it is. Nothing is drawn for it
 const tapped = new Set(), hold = (id, what) => { held.set(id, what); if (state === 'play') tapped.add(what); };   // tapped: pressed since the last step, so even the shortest press counts
 const on = what => { if (tapped.delete(what)) return true; for (const v of held.values()) if (v === what) return true; return false; };
-function drop(keep) { tapped.clear(); for (const [id, k] of held) if (!keep || !(id in KEYS) || k === 'jump' || k === 'boost') held.delete(id); stick = null; if (run) { run.steer = 0; run.up = run.down = false; run.press('jump', false); run.press('boost', false); } }
+function drop(keep) { tapped.clear(); for (const [id, k] of held) if (!keep || !(id in KEYS) || k === 'jump' || k === 'boost') held.delete(id); stick = null; if (!keep) burn = 0; if (run) { run.steer = 0; run.up = run.down = false; run.press('jump', false); run.press('boost', false); } }
 function drive() {                                      // once per step: what is pressed becomes what the skier does
   let want = 0; for (const v of held.values()) if (v === 'left') want = -1; else if (v === 'right') want = 1;   // the newest key wins
   if (stick) { want = stick.v; stick.calm = Math.abs(want) < .15 ? stick.calm + STEP : 0; }
   const e = want - run.steer, most = stick ? STEP / .05 : STEP / (want === 0 || want * run.steer < 0 ? .09 : .13); run.steer += clamp(e, -most, most);
-  run.up = on('up') || !!stick && !stick.down && (stick.up || stick.calm > .4); run.down = on('down') || !!stick && stick.down; run.press('jump', on('jump')); const b = on('boost'); if (b && !run.boostKey && run.fuel <= run.R.least) { tone(120, .12, .12, 'square', 90); for (const id of ['fuelbar', 'bb']) $(id).animate?.([{ translate: '-6px' }, { translate: '6px' }, { translate: '0' }], { duration: 90, iterations: 3 }); } run.press('boost', b);   // empty: say so
+  run.up = on('up') || !!stick && !stick.down && (stick.up || stick.calm > .4); run.down = on('down') || !!stick && stick.down; run.press('jump', on('jump'));
+  if (run.boosting) burn &&= 2; else if (burn > 1 || burn && run.boostKey) burn = 0;   // it burns until the booster is empty, you fall, or you tap again. A tap while you lie in the snow counts when you are up
+  const b = on('boost') || burn > 0 && run.out <= 0; if (b && !run.boostKey && !run.boosting && run.fuel <= run.R.least) { tone(120, .12, .12, 'square', 90); for (const id of ['fuelbar', 'bb']) $(id).animate?.([{ translate: '-6px' }, { translate: '6px' }, { translate: '0' }], { duration: 90, iterations: 3 }); } run.press('boost', b);   // empty: say so
 }
 function press(d = state === 'title' || daily, again = true, from = 0) {   // starts, goes on, or skis again; true when the press was used for that. The two mountain buttons come here too, so a late jump cannot press them
   if (!gl) return true;
@@ -161,8 +163,8 @@ const grip = (e, far) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.c
 function move(e) {
   if (state === 'play' && e.pointerType === 'mouse') { if (e.buttons & 2) held.set('right button', 'boost'); else held.delete('right button'); if (!(e.buttons & 1)) release(e); else if (!stick) stick = grip(e, e.button ? 99 : 0); }   // a second mouse button arrives as a move
   if (state === 'play' && !stick && e.pointerType !== 'mouse' && e.buttons && !held.has(e.pointerId) && !over('bj', e) && !over('bb', e)) stick = grip(e, 99);   // the finger that started the run steers too
-  const s = stick; if (!s || s.id !== e.pointerId) return; let dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > 44) { s.x += dx - Math.sign(dx) * 44; dx = Math.sign(dx) * 44; } if (Math.abs(dy) > 76) { s.y += dy - Math.sign(dy) * 76; dy = Math.sign(dy) * 76; }   // the centre follows the thumb, so turning back is instant
-  s.v = Math.sign(dx) * clamp((Math.abs(dx) - 6) / 38, 0, 1) ** 1.3; s.down = dy > (s.down ? 28 : 46) + Math.abs(dx) * .6; s.up = dy < -30; s.far = Math.max(s.far, Math.hypot(e.clientX - s.x0, e.clientY - s.y0)); $('pad').style.transform = `translate(${s.x}px,${s.y}px)`; $('knob').style.transform = `translate(${dx}px,${clamp(dy, -40, 46)}px)`;
+  const s = stick; if (!s || s.id !== e.pointerId) return; const full = 44 / (+save.pads?.turn || 1); let dx = e.clientX - s.x, dy = e.clientY - s.y; if (Math.abs(dx) > full) { s.x += dx - Math.sign(dx) * full; dx = Math.sign(dx) * full; } if (Math.abs(dy) > 76) { s.y += dy - Math.sign(dy) * 76; dy = Math.sign(dy) * 76; }   // the centre follows the thumb, so turning back is instant
+  s.v = Math.sign(dx) * clamp((Math.abs(dx) - 6) / (full - 6), 0, 1) ** 1.3; s.down = dy > (s.down ? 28 : 46) + Math.abs(dx) * .6; s.up = dy < -30; s.far = Math.max(s.far, Math.hypot(e.clientX - s.x0, e.clientY - s.y0));
 }
 let back0 = -9;                                       // when play went on after a pause: time starts slowly, so you can find your fingers
 let gone = Infinity;                                  // when the picture was lost
@@ -175,7 +177,7 @@ cv.onpointerdown = e => {
   e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch {} const t = e.pointerType !== 'mouse'; if (t !== touch && e.pointerType) { touch = t; if (state !== 'title') screen(); else setTimeout(screen); }
   if (press()) return;
   if (stick && stick.far < 10 && stick.x > innerWidth / 2 && e.clientX < innerWidth / 2) { held.set(stick.id, ''); stick = null; }   // the right thumb just missed a button: the left one steers
-  if (e.button === 2) hold('right button', 'boost'); else if (over('bb', e)) hold(e.pointerId, 'boost'); else if (stick || over('bj', e)) hold(e.pointerId, 'jump');
+  if (e.button === 2) hold('right button', 'boost'); else if (over('bb', e)) { held.set(e.pointerId, ''); burn = burn ? 0 : 1; } else if (stick || over('bj', e)) hold(e.pointerId, 'jump');
   else { stick = grip(e, 0); move(e); }
 };
 cv.onpointermove = move;
@@ -202,6 +204,26 @@ $('mute').onclick = () => { const q = !save.mute; load(); save.mute = q; store()
 $('today').onclick = () => press(true);
 $('fresh').onclick = () => press(false, false);
 for (const i of [2, 3, 4]) $('s' + i).onclick = () => press(false, false, i);
+
+// --- your own controls on a phone: where Jump and Boost are (one place for upright, one for sideways, in percent of the window), how big and how clear they are, and how far a thumb slides for a full turn
+const way = () => innerWidth > innerHeight ? 'wide' : 'tall';
+function pads() {
+  const P = save.pads || {}, box = $('pads'), k = +P.size || 1; box.style.setProperty('--k', k); box.style.opacity = +P.see || 1; box.className = innerHeight < 300 * k ? 'low' : '';   // low: no room for one above the other
+  for (const id of ['bj', 'bb']) {                      // wherever you put them, they stay inside the window and under the pause and sound buttons
+    const at = P[way()]?.[id], keep = (v, a, b, more) => `clamp(env(safe-area-inset-${a},0px) + ${more}px,${v}% - var(--d)/2,100% - var(--d) - env(safe-area-inset-${b},0px) - 4px)`;
+    $(id).style.inset = at ? `${keep(at[1], 'top', 'bottom', 60)} auto auto ${keep(at[0], 'left', 'right', 4)}` : ''; $(id).style.transform = at ? 'none' : '';
+  }
+}
+const change = what => { load(); save.pads = what && { ...save.pads, ...what }; store(); pads(); }, SLIDES = ['size', 'turn', 'see'], slides = () => { for (const k of SLIDES) $(k).value = save.pads?.[k] || 1; };
+let grab = null;                                      // the button you are dragging
+$('tune').onclick = () => { slides(); $('tuner').append($('pads')); $('pads').hidden = false; $('tuner').showModal(); };
+$('tuner').onclose = () => { grab = null; $('panel').before($('pads')); screen(); cv.focus(); };
+$('done').onclick = () => $('tuner').close(); $('plain').onclick = () => { change(); slides(); };
+for (const k of SLIDES) $(k).oninput = e => change({ [k]: +e.target.value });
+$('tuner').onpointerdown = e => { const id = !e.target.closest('button,input') && ['bb', 'bj'].find(i => over(i, e)); if (!id) return; const q = $(id).getBoundingClientRect(); grab = { id, p: e.pointerId, x: q.x + q.width / 2 - e.clientX, y: q.y + q.height / 2 - e.clientY }; $('tuner').setPointerCapture(e.pointerId); };
+$('tuner').onpointermove = e => { if (grab?.p === e.pointerId) change({ [way()]: { ...save.pads?.[way()], [grab.id]: [(e.clientX + grab.x) / innerWidth, (e.clientY + grab.y) / innerHeight].map(v => +(v * 100).toFixed(1)) } }); };
+$('tuner').onpointerup = $('tuner').onpointercancel = () => { grab = null; };
+$('tuner').addEventListener('touchstart', e => { if (grab) e.preventDefault(); }, { passive: false });   // or the browser takes a quick drag for a scroll, and the next press, on Done, only stops that scroll
 
 // --- the leaderboard and the sign-in live in cloud.js, which comes only when somebody opens the board or is signed in. A build without cloud/config.json and a downloaded page have neither
 const CLOUD = '/*CLOUD*/'; let club;
@@ -268,7 +290,7 @@ function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
   render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
 }
-const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Drag left and right to turn'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Hold the small button for the booster']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
+const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Drag left and right to turn'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
 function learn() {                                      // each tip stays until you have done it once
   const r = run, did = { turn: Math.abs(r.steer) > .3, fast: r.n > 200 && (touch ? !!stick && stick.up : r.up), jump: r.jumped, boost: r.boosting };
   for (const [q] of TIPS) if (did[q] && !save.knows.includes(q) && (learnt[q] = (learnt[q] || 0) + 1) > (q === 'jump' ? 0 : 40)) { load(); save.knows.push(q); store(); }
@@ -300,7 +322,7 @@ const put = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent
 function hud() {
   dress(); const r = run, gap = Math.max(0, r.x - r.snow), near = clamp(1 - gap / r.R.gapMax, 0, 1), hot = gap < 300, f = gauge.fuel.toFixed(3); put('dist', state === 'play' || state === 'pause' ? m(r.score) : '');
   $('gap').hidden = state !== 'play'; $('gap').className = hot ? 'hot' : ''; $('fill').style.transform = `scaleX(${gauge.near.toFixed(3)})`; put('gapT', `${foe()} ${Math.round(gap / 10)} m`); put('next', next());
-  $('fuel').style.transform = `scaleX(${f})`; $('fuelbar').className = $('bb').className = r.boosting ? 'on' : r.fuel > r.R.least ? 'ready' : ''; $('bb').style.setProperty('--f', f * 360 + 'deg'); $('pad').hidden = !stick; $('bj').className = r.jumpKey ? 'in' : '';
+  $('fuel').style.transform = `scaleX(${f})`; $('fuelbar').className = $('bb').className = r.boosting ? 'on' : r.fuel > r.R.least ? 'ready' : ''; $('bb').style.setProperty('--f', f * 360 + 'deg'); $('bj').className = r.jumpKey ? 'in' : '';
 }
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, .1); last = now;   // a frame's time can be older than wake()'s
@@ -328,7 +350,7 @@ function wake() { if (looping) return; looping = true; last = performance.now();
 
 if (gl) {
   level = best = matchMedia('(pointer: coarse)').matches ? 2 : 0; if (innerWidth * innerHeight * devicePixelRatio ** 2 > 15e5) level = Math.max(1, best); boot(); start(4, undefined, save.sea); for (let i = 0; i < 700; i++) { run.bot(); run.step(); mark(run.x, run.z, !run.air, run.boosting ? 1 : 0); } prev = { x: run.x, y: run.y, z: run.z };
-  new ResizeObserver(() => { targets(); slow = 0; fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
+  new ResizeObserver(() => { targets(); slow = 0; pads(); fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
 } else screen();
 requestAnimationFrame(() => performance.mark('playable'));

@@ -46,17 +46,16 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
 kbd{font:600 .85em system-ui,sans-serif;display:inline-block;min-width:1.9em;padding:.2em .5em;border-radius:6px;background:#eef4ff;color:#081430;text-shadow:none;box-shadow:0 2px 0 #7f93b8}
 #keys{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;margin:4px auto 12px;font-size:15px;position:relative;width:fit-content;padding:6px 12px;border-radius:10px}
 #pads{position:fixed;inset:0;pointer-events:none}
-#pads i{position:absolute;display:grid;place-items:center;border-radius:50%;font:600 15px system-ui,sans-serif}
-#bj{width:92px;height:92px;right:calc(max(24px,env(safe-area-inset-right)) + 4px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 8px);border-width:2px}
-#bb{width:76px;height:76px;right:calc(max(24px,env(safe-area-inset-right)) + 12px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 122px);background:none;isolation:isolate}
+#pads i{position:absolute;box-sizing:border-box;width:var(--d);height:var(--d);display:grid;place-items:center;border-radius:50%;font:600 calc(15px*var(--k)) system-ui,sans-serif}
+#bj{--d:calc(92px*var(--k));right:calc(max(24px,env(safe-area-inset-right)) + 4px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 8px);border-width:2px}
+#bb{--d:calc(76px*var(--k));right:calc(max(24px,env(safe-area-inset-right)) + 4px + 8px*var(--k));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 30px + 92px*var(--k));background:none;isolation:isolate}
 #bb::before,#bb::after{content:"";position:absolute;border-radius:50%;z-index:-2;inset:0;background:conic-gradient(#3fe0b0 var(--f),#ffffff38 0)}
 #bb::after{z-index:-1;inset:7px;background:var(--mat,none) 0 0/240px,linear-gradient(var(--glass) 0 0),#0c1c42}
 #dist,#gapT,#next,#fill,#fuel,#bb::before{will-change:transform}
 #bb.on{filter:brightness(1.6)}
 #bj,#bb{transition:transform .8s var(--spring)}
 #bj.in,#bb.on{scale:.93}
-#pad{left:-46px;top:-46px;width:92px;height:92px;border:2px solid #ffffff59}
-#knob{width:40px;height:40px;background:#ffffff8c}
+.low #bb{transform:translate(calc(-8px - 92px*var(--k)),calc(30px + 92px*var(--k)))}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:0}
 #hud,#panel{position:fixed;left:0;right:0;pointer-events:none}
 body:before{content:'';position:fixed;z-index:1;inset:0 0 auto;height:130px;background:linear-gradient(#050d2499,#050d2400);pointer-events:none}
@@ -66,6 +65,8 @@ body:before{content:'';position:fixed;z-index:1;inset:0 0 auto;height:130px;back
 button{font:inherit;color:#fff;border-radius:10px;min-width:44px;min-height:44px;padding:0 16px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
 #hud button{padding:0;display:grid;place-items:center}
+#hud #tune{padding:0 14px}
+#l3+#tune{margin-top:12px}
 svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #panel{top:max(9vh,64px,env(safe-area-inset-top) + 56px);padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));text-align:center}
 h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:800;letter-spacing:-.03em}
@@ -84,11 +85,17 @@ h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:80
 #google svg{stroke:none}
 #card{border:1px solid var(--rim);padding:12px;border-radius:16px;background:var(--glass);background-color:#0c1c42;color:#fff}
 #card::backdrop{background:#050d24cc}
+#tuner{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;overflow:hidden;background:#050d248c;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none}
+#tuner::backdrop{background:none}
+#tuner>div:first-child{margin:max(12px,env(safe-area-inset-top)) auto 0;width:min(270px,80vw);max-height:calc(100% - 50px);overflow:auto;padding:12px 16px;border:1px solid var(--rim);border-radius:14px;background:#0c1c42e6;font-size:15px}
+#tuner p{margin:4px 0 6px}
+#tuner label{display:grid;grid-template-columns:1fr 130px;align-items:center;min-height:40px}
+#tuner input{width:100%;height:36px;margin:0;accent-color:#3fe0b0}
+#tuner button{margin:8px 8px 0 0}
 #shot{display:block;margin:auto;height:min(calc(100dvh - 130px),150vw);aspect-ratio:9/16;border-radius:8px;-webkit-touch-callout:default}
 [hidden]{display:none!important}
 @media (max-height:600px){#panel p{margin-bottom:3px}#map{margin:6px 0}.row{gap:8px;margin-top:8px}}
 @media (max-height:420px){#panel:not(.pause){top:max(18px,env(safe-area-inset-top))}#map{margin:4px 0}#panel p{max-width:70ch}.row button{padding:0 11px}}
-@media (max-height:300px){#bb{transform:translate(-100px,122px)}}
 #panel.late{animation:show .3s .25s both}
 @keyframes show{from{opacity:0;visibility:hidden}}
 </style>
@@ -97,13 +104,14 @@ h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:80
 <canvas id="cv" tabindex="0" role="application" aria-label="Aurora. Arrow keys turn, Up goes faster, Down slows, Space jumps, X is the booster."></canvas>
 <div id="hud">
 <div id="dist"></div>
+<button id="tune" hidden>Controls</button>
 <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button>
 </div>
 <div id="gap" hidden><div><div id="fill"></div></div><div id="gapT"></div><div id="next"></div></div>
 <div id="fuelbar" hidden>Booster<div><div id="fuel"></div></div></div>
 <div id="tip" hidden></div>
-<div id="pads" hidden><i id="bj">Jump</i><i id="bb">Boost</i><i id="pad" hidden><i id="knob"></i></i></div>
+<div id="pads" hidden><i id="bj">Jump</i><i id="bb">Boost</i></div>
 <div id="panel" aria-live="polite">
 <h1 id="big"></h1><p id="l1"></p><p id="l2"></p><div id="map" aria-hidden="true"></div><p id="ask"></p><div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> Turn</span><span><kbd>↑</kbd> Faster</span><span><kbd>↓</kbd> Slower</span><span><kbd>Space</kbd> Jump</span><span><kbd>X</kbd> Booster</span></div><p id="l3" class="go"></p>
 <div class="row"><button id="show">Share this run</button><button id="today">Today's mountain</button><button id="fresh">New mountain</button><button id="board">Leaderboard</button><button id="install" hidden>Install app</button></div>
@@ -112,6 +120,8 @@ h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:80
 <p id="how" hidden></p>
 </div>
 <dialog id="card" aria-label="Your run as a picture"><img id="shot" alt="A picture of your run with its distance, time and top speed"><div class="row"><button id="send">Share</button><button id="file">Save picture</button><button id="back">Back</button></div></dialog>
+<dialog id="tuner" aria-labelledby="yours"><div><b id="yours">Your controls</b><p>Drag Jump and Boost to where your thumbs are. To turn, slide a thumb anywhere else.</p>
+<label>Button size<input type="range" id="size" min=".75" max="1.4" step=".05"></label><label>Turn faster<input type="range" id="turn" min=".6" max="1.8" step=".1"></label><label>Clearer buttons<input type="range" id="see" min=".2" max="1" step=".05"></label><button id="done">Done</button><button id="plain">Reset</button></div></dialog>
 <script>/*CORE*/</script>
 <script>/*MOTION*/</script>
 <script>/*SCENE*/</script>

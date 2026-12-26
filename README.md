@@ -22,10 +22,12 @@ After a run, "Share this run" makes a picture for your WhatsApp or Instagram sta
 | Go faster | Up, or W | Push the same finger up |
 | Slow down | Down, or S | Pull it down |
 | Jump (hold to jump higher) | Space, or J | Jump button, or a quick tap |
-| Booster | X, or E or Shift | Boost button |
+| Booster | X, or E or Shift (hold) | Tap Boost once; tap again to stop |
 | Pause, sound | P or Esc, M | Corner buttons |
 
 With a mouse: drag to turn, click to jump, right button for the booster.
+
+On a phone, **Controls**, on the title and in a pause, lets you drag Jump and Boost to where your thumbs are, make them bigger, smaller or fainter, and turn faster or slower. Upright and sideways each keep their own places.
 
 ## Play
 
