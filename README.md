@@ -45,7 +45,7 @@ This needs an `https` address, like the one above. It does not work from a file 
 - **iPhone, iPad:** open it in Safari, tap Share, then Add to Home Screen. Open the app once while online.
 - **Windows, Mac, Linux:** press "Install app" in Chrome or Edge. In Safari on a Mac: File, then Add to Dock.
 
-After that it opens from its own icon and works with no internet. A new version downloads when you leave the game and starts the next time you open it.
+After that it opens from its own icon and works with no internet. A new version comes by itself a moment after you open the game, never in the middle of a run.
 
 To publish, put the whole `dist` folder on any static host.
 
@@ -60,7 +60,7 @@ Needs only Node. Nothing to install.
     node tools/build.js     # src/ -> dist/index.html
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
-    node tools/app-check.js # install, offline, updates, controls, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
+    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
     node tools/rules-check.js # what the leaderboard's database allows (needs Java and Firebase's database emulator)
     node tools/cloud-check.js # leaderboard and sign-in as two devices (the same, and Chrome); add "title" or "board" for one half
     node tools/icons.js     # after changing src/app/icon.svg (needs Python with Pillow)

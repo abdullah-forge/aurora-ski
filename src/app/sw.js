@@ -1,5 +1,5 @@
 // Keeps the one game page on the device, so it opens at once and works with no internet.
-// The build writes the version here and into the page. A new version downloads in the background and is used at the next opening, never in the middle of a run.
+// The build writes the version here and into the page. A new version downloads in the background as soon as the game opens; the title screen then changes to it by itself, never a run.
 const V = 'aurora-ski-/*VERSION*/', PAGE = new URL('./', self.location).href;
 const keep = async r => {   // hosts can send an old page for some minutes after a release: never store it under the new name
   if (!r.ok || !(await r.clone().text()).includes(V)) throw Error('the server still sends another version; the browser tries again later');

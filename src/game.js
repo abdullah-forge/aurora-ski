@@ -23,7 +23,7 @@ function start(newSeed, isDaily, from = 0) {
 let chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
 let trial = false;                                    // a better picture is being tried again
 function begin(isDaily, again, from) {
-  load(); trial = best >= 0 && level > best && !gl.isContextLost(); if (trial) { level--; slow = was = 0; targets(); }   // after a slow moment the picture climbs back, one step a run
+  load(); const up = best >= 0 && level > best && !gl.isContextLost(); trial = up || trial && clock < 4; if (up) { level--; slow = was = 0; targets(); }   // after a slow moment the picture climbs back, one step a run
   start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
 }
 function tally(end) {                                  // the metres so far count, also at a pause: a phone may close a paused game
@@ -156,7 +156,7 @@ function press(d = state === 'title' || daily, again = true, from = 0) {   // st
   if (!gl) return true;
   if (gl.isContextLost()) { if (performance.now() - gone > 3000) location.reload(); return true; }   // it often comes back by itself: wait 3 seconds first, so a run is not thrown away
   if (!save.mute) audio(); if (state === 'play') return false;
-  if (state === 'pause') { load(); state = 'play'; back0 = clock; screen(); wake(); guard(); } else if (state === 'title' || performance.now() - lostAt > rest) begin(d, again, from); else rest = 900; return true;
+  if (state === 'pause') { load(); state = 'play'; back0 = clock; screen(); wake(); guard(); } else if (state === 'title' || performance.now() - lostAt > rest) { if (state === 'title' || !renew()) begin(d, again, from); } else rest = 900; return true;
 }
 const over = (id, e) => { const q = $(id).getBoundingClientRect(), r = q.width / 2; return q.width && Math.hypot(e.clientX - q.x - r, e.clientY - q.y - r) < r + 12; };
 const grip = (e, far) => ({ id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, v: 0, up: false, down: false, calm: 0, far: 0, t: far ? 0 : e.timeStamp });
@@ -195,7 +195,7 @@ onkeydown = e => {
   if (state !== 'play' && (k === 'jump' || e.code === 'Enter' || k && k !== 'boost' && state !== 'over')) { press(); if (k === 'jump') return; } if (k) hold(e.code, k);
 };
 onkeyup = e => { held.delete(e.code); };
-onblur = pause; document.onvisibilitychange = () => { if (document.hidden) { pause(); if (ac) ac.suspend(); if (kept) kept.update().catch(() => {}); } else { gone = performance.now(); wake(); } };   // Chrome holds updates back while the game draws, so ask for one when the player leaves
+onblur = pause; document.onvisibilitychange = () => { if (document.hidden) { pause(); if (ac) ac.suspend(); } else { gone = performance.now(); wake(); if (kept) arrived(); } askNew(); };
 $('pause').onclick = () => { pause(); cv.focus(); }; for (const b of document.querySelectorAll('button')) { b.onpointerup = e => { if (!e.isPrimary) b.click(); }; b.addEventListener('click', () => { crack(2400, .05, .22, 'bandpass'); gust(4); }); }   // phones send no click for a second finger
 $('show').onclick = card; $('back').onclick = () => $('card').close(); $('card').onclose = () => { URL.revokeObjectURL($('shot').src); cv.focus(); };
 $('send').onclick = () => navigator.share({ files: [shot] }).catch(() => {});   // closing the phone's menu is no error
@@ -238,13 +238,13 @@ const early = () => {
     let late = false; addEventListener('message', function hello(e) { if (e.data !== a.href) return; removeEventListener('message', hello); URL.revokeObjectURL(a.href); late ? e.source.close() : ok(e.source); }); a.click(); setTimeout(() => { late = true; ok(null); }, 4000);
   });
 };
-$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => cloud('google', early()); if ($('board').hidden) save.on = 0;
+$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
 
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
 onappinstalled = () => { ask = null; $('install').hidden = true; };
 $('install').onclick = async () => {
-  if (ask) { const e = ask; ask = null; try { await e.prompt(); } catch {} $('install').hidden = !APPLE; return cv.focus(); }
+  stay = true; if (ask) { const e = ask; ask = null; try { await e.prompt(); } catch {} $('install').hidden = !APPLE; return cv.focus(); }
   if (!APPLE) return;
   $('how').textContent = navigator.maxTouchPoints > 1 ? 'Tap Share (it may be inside the menu beside the address), then Add to Home Screen. Scores in the app start fresh.' : 'In the File menu, choose Add to Dock (needs macOS 14 or newer). Scores in the app start fresh.'; $('how').hidden = false; $('map').hidden = $('ask').hidden = true; fit();
 };
@@ -285,7 +285,7 @@ function effects() {
 let stop = 0, tick = 0, boosted = false, lift = 0;                        // where the skis left the snow
 const PANES = [...document.querySelectorAll('button,#gap,#fuelbar,#tip,#keys,.go,#bj')].filter(e => !e.closest('dialog')).map(e => [e, getComputedStyle(e).borderTopLeftRadius]);
 let spots = [], look = 0;
-function panes() { if (look-- > 0) return; look = 8; const k = cv.width / cv.clientWidth, out = []; for (const [e, c] of PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2; if (w) out.push([[(q.x + w) * k, cv.height - (q.y + h) * k, w * k, h * k], [(c.endsWith('%') ? w : parseFloat(c)) * k, 14 * k]]); } spots = out; }   // where the panels are: the picture is frosted behind them. Looked up every few frames, and before the page changes, because then the browser already knows
+function panes() { if (!view || look-- > 0) return; look = 8; const k = view.w / cv.clientWidth, out = []; for (const [e, c] of PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2; if (w) out.push([[(q.x + w) * k, view.h - (q.y + h) * k, w * k, h * k], [(c.endsWith('%') ? w : parseFloat(c)) * k, 14 * k]]); } spots = out; }   // where the panels are: the picture is frosted behind them. Looked up every few frames, and before the page changes, because then the browser already knows
 function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
   render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
@@ -311,7 +311,7 @@ function dress() {
 // snow, petals, sparks or leaves close to your eyes, in front of the interface too. They keep to the edges, so they never hide the way; gust: a handful blown right across, when a menu opens or a button is pressed
 let bits = 0;
 function waft(el, gust) {
-  const q = Math.random, W = innerWidth, H = innerHeight, S = season(run.at), size = (S === 2 ? 5 + q() * 9 : S ? 13 + q() * 15 : 10 + q() * 34) * (gust ? 1 : 1.1), x = gust ? -40 : (q() < .5 ? q() * .13 : .87 + q() * .13) * W, y = gust ? q() * H : S === 2 ? H + 20 : -50, wind = (S === 3 ? .35 : .09) * W * (q() - .3), t = q() * 7;
+  const q = Math.random, W = innerWidth, H = innerHeight, S = season(run.at), size = (S === 2 ? 5 + q() * 9 : S ? 13 + q() * 15 : 10 + q() * Math.min(34, W / 40)) * (gust ? 1 : 1.1), x = gust ? -40 : (q() < .5 ? q() * .13 : .87 + q() * .13) * W, y = gust ? q() * H : S === 2 ? H + 20 : -50, wind = (S === 3 ? .35 : .09) * W * (q() - .3), t = q() * 7;
   el.style.width = el.style.height = size + 'px';
   const at = (k, o) => ({ transform: `translate(${gust ? x + (W + 90) * k : x + wind * k + Math.sin(t + k * 7) * 16}px,${gust ? y + Math.sin(t + k * 6) * 46 - 30 * k : lerp(y, S === 2 ? H * .35 : H + 50, k)}px) rotate(${(t * 60 + k * (gust ? 700 : 340)) * (S % 2 ? 1 : 0)}deg)`, opacity: o }), a = S ? .85 : .5;
   el.animate([at(0, 0), at(.2, a), at(.4, a), at(.6, a), at(.8, a), at(1, 0)], { duration: gust ? 1100 + q() * 900 : (S === 3 ? 3200 : 6500) * (.7 + q() * .7), easing: gust ? 'ease-out' : 'linear' }).onfinish = () => { if (!gust && looping && !calm.matches) waft(el); else { el.remove(); if (!gust) bits--; } };
@@ -349,11 +349,16 @@ function frame(now) {
 function wake() { if (looping) return; looping = true; last = performance.now(); requestAnimationFrame(frame); }
 
 if (gl) {
-  level = best = matchMedia('(pointer: coarse)').matches ? 2 : 0; if (innerWidth * innerHeight * devicePixelRatio ** 2 > 15e5) level = Math.max(1, best); boot(); start(4, undefined, save.sea); for (let i = 0; i < 700; i++) { run.bot(); run.step(); mark(run.x, run.z, !run.air, run.boosting ? 1 : 0); } prev = { x: run.x, y: run.y, z: run.z };
+  level = best = matchMedia('(pointer: coarse)').matches ? 1 : 0; trial = best > 0; if (innerWidth * innerHeight * devicePixelRatio ** 2 > 15e5) level = Math.max(1, best); boot(); start(4, undefined, save.sea); for (let i = 0; i < 700; i++) { run.bot(); run.step(); mark(run.x, run.z, !run.air, run.boosting ? 1 : 0); } prev = { x: run.x, y: run.y, z: run.z };
   new ResizeObserver(() => { targets(); slow = 0; pads(); fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
 } else screen();
 requestAnimationFrame(() => performance.mark('playable'));
 
-let kept;   // sw.js keeps the page for offline play. Browsers allow it only on https or localhost
-addEventListener('load', async () => { try { if (gl) kept = await navigator.serviceWorker.register('sw.js'); } catch {} if (save.on) cloud('sync'); });
+// sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question
+let kept, newer = false, stay = false;               // stay: a sign-in or the install question is open, so the page must not go away by itself
+const sw = navigator.serviceWorker, askNew = () => kept?.update().catch(() => {}), arrived = async e => { const k = (await caches.keys()).filter(k => k.startsWith('aurora-ski-')), me = document.querySelector('meta[name=version]').content; newer = k.some(k => k !== me) && (!!e || !k.includes(me)); soon(); };   // the browser says so (e) while the old copy is still being deleted; without e, a newer one is here when only another version is kept
+if (sw) sw.oncontrollerchange = arrived;
+function renew() { if (!newer || document.querySelector('dialog[open]') || Date.now() - (sessionStorage.renewed || 0) < 6e4) return false; sessionStorage.renewed = Date.now(); location.reload(); return true; }   // at most once a minute: for a short time a host can send the old and the new version in turn
+function soon() { if (state === 'title' && !stay) renew(); }   // never in a run; after one, the next press brings the new version
+addEventListener('load', async () => { try { if (gl) { kept = await sw.register('sw.js'); askNew(); await arrived(); } } catch {} if (save.on) cloud('sync'); });
