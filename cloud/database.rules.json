@@ -1,0 +1,46 @@
+{
+  "rules": {
+    // The daily mountain: day/<day number>/<user>. Everybody may read the top of one day; nobody may read everything.
+    "day": {
+      "$day": {
+        ".read": "query.orderByChild === 's' && query.limitToLast <= 50",
+        ".indexOn": "s",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !data.exists() || newData.child('s').val() >= data.child('s').val())",
+          // It must be today somewhere on Earth: from 12 hours behind to 14 hours ahead of UTC.
+          ".validate": "newData.hasChildren(['n', 's']) && $day.length === 5 && (('' + (now / 86400000 - 0.5)).beginsWith($day) || ('' + (now / 86400000)).beginsWith($day) || ('' + (now / 86400000 + 0.584)).beginsWith($day))",
+          "n": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{2,20}$/)" },
+          "s": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    // Best runs ever: best/<user>.
+    "best": {
+      ".read": "query.orderByChild === 's' && query.limitToLast <= 50",
+      ".indexOn": "s",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !data.exists() || newData.child('s').val() >= data.child('s').val())",
+        ".validate": "newData.hasChildren(['n', 's'])",
+        "n": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{2,20}$/)" },
+        "s": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+        "$other": { ".validate": false }
+      }
+    },
+    // What a player carries from phone to laptop. Only the player can see it. No email is kept here.
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "n": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{2,20}$/)" },
+        "top": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+        "sea": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 === 0" },
+        "met": { ".validate": "newData.isString() && newData.val().matches(/^[1-6]{0,6}$/)" },
+        "days": { "$day": { ".validate": "newData.val() === true && $day.matches(/^[0-9]{5}$/)" } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

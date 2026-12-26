@@ -4,7 +4,7 @@
 
 ![The same mountain in winter, spring, summer and autumn](screenshot.jpg)
 
-Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 60 KB): no libraries, no server, no tracking.
+Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 60 KB): no libraries, no tracking, and no account needed.
 
 Turn between trees, rocks and snowmen, jump over logs, fly off ramps. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
 
@@ -47,6 +47,10 @@ After that it opens from its own icon and works with no internet. A new version 
 
 To publish, put the whole `dist` folder on any static host.
 
+## Leaderboard and sign-in
+
+On the address above, the Leaderboard button shows today's mountain and the best runs ever. Signing in (Google or email) is optional: it puts your runs on the board and keeps your seasons, friends and best runs on all your devices. Nothing is fetched for it until somebody presses the button. The board is a wooden race board that hangs on chains; its wood, medals, cloth and snow are drawn on your device for the season you are in, so no pictures are downloaded. A copy you build yourself has no leaderboard unless you connect your own Firebase project: see [cloud/README.md](cloud/README.md).
+
 ## Develop
 
 Needs only Node. Nothing to install.
@@ -55,6 +59,8 @@ Needs only Node. Nothing to install.
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
     node tools/app-check.js # install, offline, updates, controls, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
+    node tools/rules-check.js # what the leaderboard's database allows (needs Java and Firebase's database emulator)
+    node tools/cloud-check.js # leaderboard and sign-in as two devices (the same, and Chrome); add "title" or "board" for one half
     node tools/icons.js     # after changing src/app/icon.svg (needs Python with Pillow)
     node tools/perf.js 4    # loading and frame speed, CPU 4x slower (uses installed Chrome)
 

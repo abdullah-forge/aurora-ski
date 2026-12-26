@@ -36,7 +36,7 @@ function tally(end) {                                  // the metres so far coun
 }
 function finish() {
   unguard();
-  state = 'over'; overAt = clock; lostAt = performance.now(); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen();
+  state = 'over'; overAt = clock; lostAt = performance.now(); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
 // the places: name, what we say about it before you have been there, and who waits there
@@ -78,7 +78,7 @@ function screen() {
     t('l3', 'Press anywhere to ski again'); t('ask', wonder());
   }
   $('mute').setAttribute('aria-pressed', save.mute); $('mute').setAttribute('aria-label', save.mute ? 'Sound is off' : 'Sound is on'); $('waves').style.display = save.mute ? 'none' : '';
-  $('ask').hidden = $('show').hidden = state !== 'over'; $('map').hidden = state === 'pause'; $('install').hidden = !(ask || APPLE) || !matchMedia('(display-mode: browser)').matches; $('how').hidden = true;
+  $('ask').hidden = $('show').hidden = state !== 'over'; $('map').hidden = state === 'pause'; $('install').hidden = !(ask || APPLE) || !matchMedia('(display-mode: browser)').matches; $('how').hidden = true; $('google').hidden = state !== 'title' || $('board').hidden || !!save.on;
   if (!gl) { t('l1', 'This game needs WebGL 2, which this browser does not offer. Please try a newer browser.'); t('l3', ''); $('today').parentNode.hidden = true; }
   fit(); look = 0; if (state !== 'play') gust(7);
 }
@@ -182,10 +182,10 @@ cv.onpointermove = move;
 function release(e) { const id = e.pointerId; held.delete(id); if (stick && stick.id === id) { const s = stick; stick = null; if (state === 'play' && s.far < 10 && e.timeStamp - s.t < 220) { held.forEach((k, i) => k || held.delete(i)); hold('tap', 'jump'); setTimeout(() => held.delete('tap'), 130); } } }   // a quick tap anywhere jumps. The events' own times count, so a tap is not lost when the phone stops for a moment; empty entries are thumbs that only rest: they may steer again
 cv.onpointerup = e => { held.delete('right button'); release(e); if (!save.mute) audio(); };   // phones allow sound only when a finger lifts, not when it lands
 cv.onpointercancel = cv.onlostpointercapture = e => { held.delete('right button'); held.delete(e.pointerId); if (stick && stick.id === e.pointerId) stick = null; };
-oncontextmenu = e => { if (e.target.id !== 'shot') e.preventDefault(); };
+oncontextmenu = e => { if (!e.target.closest?.('dialog')) e.preventDefault(); };
 cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });   // iPhone: a long hold must not open the text magnifier
 onkeydown = e => {
-  if ($('card').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyM') return e.repeat || $('mute').click(); const k = KEYS[e.code];
   if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) state === 'pause' ? press() : pause(); return; }   // without preventDefault the same Esc would also close the new CloseWatcher and pause again
   if (!k && e.code !== 'Enter' || e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; e.preventDefault(); if (e.repeat) return;
@@ -202,6 +202,11 @@ $('mute').onclick = () => { const q = !save.mute; load(); save.mute = q; store()
 $('today').onclick = () => press(true);
 $('fresh').onclick = () => press(false, false);
 for (const i of [2, 3, 4]) $('s' + i).onclick = () => press(false, false, i);
+
+// --- the leaderboard and the sign-in live in cloud.js, which comes only when somebody opens the board or is signed in. A build without cloud/config.json and a downloaded page have neither
+const CLOUD = '/*CLOUD*/'; let club;
+const cloud = job => (club ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: CLOUD, onload: ok, onerror: no })))).then(() => Cloud[job](), () => { club = 0; if (job !== 'sync') { $('how').textContent = 'The leaderboard needs internet. Your runs are kept on this device.'; $('how').hidden = false; fit(); } });
+$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => cloud('google'); if ($('board').hidden) save.on = 0;
 
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
@@ -319,4 +324,4 @@ if (gl) {
 requestAnimationFrame(() => performance.mark('playable'));
 
 let kept;   // sw.js keeps the page for offline play. Browsers allow it only on https or localhost
-addEventListener('load', async () => { try { if (gl) kept = await navigator.serviceWorker.register('sw.js'); } catch {} });
+addEventListener('load', async () => { try { if (gl) kept = await navigator.serviceWorker.register('sw.js'); } catch {} if (save.on) cloud('sync'); });
