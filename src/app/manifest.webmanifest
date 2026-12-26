@@ -1,0 +1,22 @@
+{
+  "name": "Aurora",
+  "short_name": "Aurora",
+  "description": "Ski down a mountain through all four seasons, ahead of whatever each one sends after you. Works offline.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#081430",
+  "theme_color": "#081430",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "shot-phone.jpg", "sizes": "450x800", "type": "image/jpeg", "form_factor": "narrow", "label": "Skiing under the aurora" },
+    { "src": "shot-laptop.jpg", "sizes": "800x450", "type": "image/jpeg", "form_factor": "wide", "label": "Skiing under the aurora" }
+  ]
+}

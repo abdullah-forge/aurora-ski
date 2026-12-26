@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081430">
+<meta name="version" content="aurora-ski-/*VERSION*/">
+<meta name="description" content="Ski down a mountain through winter, spring, summer and autumn, ahead of whatever each season sends after you.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Aurora</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23081430'/><path d='M3 14Q12 2 29 9V15Q13 9 3 19z' fill='%235df0b4'/><path d='M0 27Q9 16 18 24T32 22V32H0z' fill='%23fff'/></svg>">
+<style>
+*{box-sizing:border-box}
+@property --glass{syntax:'<color>';inherits:true;initial-value:#0c1c42b0}
+@property --up{syntax:'<color>';inherits:true;initial-value:#1d3a78d9}
+@property --rim{syntax:'<color>';inherits:true;initial-value:#cfe6ff80}
+:root{--glass:#0c1c42b0;--up:#1d3a78d9;--rim:#cfe6ff80;--cap:1;--nail:none;--trim:none;--bit:radial-gradient(#fff,#fff0 68%);--spring:linear(0,0.088,0.3,0.561,0.813,1.016,1.153,1.221,1.232,1.2,1.145,1.084,1.028,0.985,0.958,0.946,0.947,0.957,0.97,0.985,0.997,1.006,1.011,1.013,1);transition:--glass 1.8s,--up 1.8s,--rim 1.8s}
+[data-sea="1"]{--glass:#123c2cb8;--up:#1f5f46e0;--rim:#f3ecb8a6;--cap:0;--trim:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M3 35Q16 32 24 17M12 31Q8 22 13 18M18 27Q28 30 33 25' fill='none' stroke='%235c4a2c' stroke-width='1.8'/><path d='M13 19Q5 12 9 5Q18 9 13 19zM32 26Q34 34 26 38Q22 30 32 26z' fill='%236fbf4b'/><ellipse cx='26' cy='7.5' rx='4.6' ry='6' fill='%23ffd9e6' stroke='%23e58fb0' stroke-width='.7' transform='rotate(0 26 14)'/><ellipse cx='26' cy='7.5' rx='4.6' ry='6' fill='%23ffd9e6' stroke='%23e58fb0' stroke-width='.7' transform='rotate(72 26 14)'/><ellipse cx='26' cy='7.5' rx='4.6' ry='6' fill='%23ffd9e6' stroke='%23e58fb0' stroke-width='.7' transform='rotate(144 26 14)'/><ellipse cx='26' cy='7.5' rx='4.6' ry='6' fill='%23ffd9e6' stroke='%23e58fb0' stroke-width='.7' transform='rotate(216 26 14)'/><ellipse cx='26' cy='7.5' rx='4.6' ry='6' fill='%23ffd9e6' stroke='%23e58fb0' stroke-width='.7' transform='rotate(288 26 14)'/><circle cx='26' cy='14' r='2.4' fill='%23f2b632'/></svg>");--bit:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M20 38Q3 24 11 7Q16 3 20 10Q25 3 30 8Q37 25 20 38z' fill='%23ffc9da'/><path d='M20 36Q19 22 20 12' stroke='%23f08fb2' stroke-width='1.2' fill='none'/></svg>")}
+[data-sea="2"]{--glass:#472409c4;--up:#74400fe6;--rim:#ffc766b3;--cap:0;--nail:radial-gradient(circle at 38% 32%,#ffeab5,#8a5716 58%,#0000 66%);--bit:radial-gradient(#ffe9b0,#ff9a2e 30%,#ff7a1e00 68%)}
+[data-sea="3"]{--glass:#2c1a12cc;--up:#4f2e1fe6;--rim:#a9794fb3;--cap:0;--nail:radial-gradient(circle at 38% 32%,#c9ccd2,#33343a 58%,#0000 66%);--trim:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M20 38L19 29Q12 32 6 28L8 24Q2 20 3 14L9 15L10 10L15 14Q14 7 20 2Q26 7 25 14L30 10L31 15L37 14Q38 20 32 24L34 28Q28 32 21 29z' fill='%23c9421a'/><path d='M20 38V9M20 28L9 18M20 28L31 18' stroke='%237c1f0c' stroke-width='1.3' fill='none'/></svg>");--bit:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><path d='M20 38L19 29Q12 32 6 28L8 24Q2 20 3 14L9 15L10 10L15 14Q14 7 20 2Q26 7 25 14L30 10L31 15L37 14Q38 20 32 24L34 28Q28 32 21 29z' fill='%23c9421a'/><path d='M20 38V9M20 28L9 18M20 28L31 18' stroke='%237c1f0c' stroke-width='1.3' fill='none'/></svg>")}
+button,#gap,#fuelbar,#tip,#keys,.go,#bj,#map i{background:var(--nail) 4px 4px/6px 6px no-repeat,var(--nail) calc(100% - 4px) 4px/6px 6px no-repeat,var(--nail) 4px calc(100% - 4px)/6px 6px no-repeat,var(--nail) calc(100% - 4px) calc(100% - 4px)/6px 6px no-repeat,var(--mat,none) 0 0/240px;background-color:var(--glass);border:1px solid var(--rim);box-shadow:inset 0 1px #ffffff4d,inset 0 -3px 5px #00000047,0 2px 9px #0000003d}
+button:before,#gap:before,#fuelbar:before,#tip:before,#keys:before,.go:before{content:'';position:absolute;left:5px;right:5px;top:-6px;height:12px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 12'><path d='M0 5Q7 0 15 3T30 2T46 4T60 5V8Q55 12 49 8T33 9T18 8T8 10T0 8z' fill='%23f6faff'/><path d='M0 8Q4 11 8 10T18 8T33 9T49 8T60 8' fill='none' stroke='%239dbbe0' stroke-width='1.2'/></svg>") 50%/60px 12px repeat-x;opacity:var(--cap);transition:opacity 1.8s;pointer-events:none}
+.row button:first-child:after,#tip:after,#gap:after,#fuelbar:after{content:'';position:absolute;right:-9px;top:-13px;width:28px;height:28px;background:var(--trim) 50%/contain no-repeat;pointer-events:none}
+button{position:relative;transition:transform .8s var(--spring)}
+@media(hover:hover){button:hover{--glass:var(--up);transform:translateY(-2px) scale(1.045)}}
+button:active{transform:scale(.92);transition-duration:.12s}
+#tip,#gap,#fuelbar,.row button,.go{animation:pop .8s var(--spring)}
+@keyframes pop{from{opacity:0;transform:scale(.8)}}
+.bit{position:fixed;left:0;top:0;z-index:3;background:var(--bit) 50%/contain no-repeat;pointer-events:none}
+@media(prefers-reduced-motion:reduce){button,#tip,#gap,#fuelbar,.go,:root{animation:none!important;transition:none!important}}
+html,body{forced-color-adjust:none;margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#081430;color:#fff;font:17px/1.4 system-ui,"Segoe UI",sans-serif}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#gap{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 48px);width:min(170px,40vw);padding:8px 10px 6px;border-radius:10px;font-size:14px;pointer-events:none}
+#gap>div:first-child{height:8px;margin-bottom:5px;background:#050d24b0;border-radius:4px;overflow:hidden;box-shadow:inset 0 1px 2px #000a,0 1px #ffffff2e}
+#fill,#fuel{background-image:linear-gradient(#ffffffb3,#fff0 45%,#0000 60%,#00000059),var(--mat,none);background-blend-mode:normal,soft-light}
+#fill{height:100%;background-color:#fff;transform-origin:0 0}
+.hot{color:#ffab87}
+.hot #fill{background-color:#ff7c4a}
+#fuelbar{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom) + 10px);width:min(300px,60vw);margin-left:max(-150px,-30vw);font-size:14px;text-align:center;pointer-events:none;padding:6px 12px 10px;border-radius:10px}
+#fuelbar>div{height:12px;margin-top:5px;background:#050d24b0;border-radius:6px;overflow:hidden;box-shadow:inset 0 1px 3px #000a,0 1px #ffffff2e}
+#fuel{height:100%;background-color:#7f93b8;transform-origin:0 0}
+.ready #fuel{background-color:#3fe0b0}
+.on #fuel{background-color:#c8fff0}
+#tip{position:fixed;left:calc(env(safe-area-inset-left) + 12px);right:calc(env(safe-area-inset-right) + 12px);top:max(19vh,114px);width:fit-content;margin:auto;padding:4px 14px;border-radius:10px;text-align:center;font-size:20px;font-weight:600;pointer-events:none}
+kbd{font:600 .85em system-ui,sans-serif;display:inline-block;min-width:1.9em;padding:.2em .5em;border-radius:6px;background:#eef4ff;color:#081430;text-shadow:none;box-shadow:0 2px 0 #7f93b8}
+#keys{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:center;margin:4px auto 12px;font-size:15px;position:relative;width:fit-content;padding:6px 12px;border-radius:10px}
+#pads{position:fixed;inset:0;pointer-events:none}
+#pads i{position:absolute;display:grid;place-items:center;border-radius:50%;font:600 15px system-ui,sans-serif}
+#bj{width:92px;height:92px;right:calc(max(24px,env(safe-area-inset-right)) + 4px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 8px);border-width:2px}
+#bb{width:76px;height:76px;right:calc(max(24px,env(safe-area-inset-right)) + 12px);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 122px);background:none;isolation:isolate}
+#bb::before,#bb::after{content:"";position:absolute;border-radius:50%;z-index:-2;inset:0;background:conic-gradient(#3fe0b0 var(--f),#ffffff38 0)}
+#bb::after{z-index:-1;inset:7px;background:var(--mat,none) 0 0/240px,linear-gradient(var(--glass) 0 0),#0c1c42}
+#dist,#gapT,#next,#fill,#fuel,#bb::before{will-change:transform}
+#bb.on{filter:brightness(1.6)}
+#bj,#bb{transition:transform .8s var(--spring)}
+#bj.in,#bb.on{scale:.93}
+#pad{left:-46px;top:-46px;width:92px;height:92px;border:2px solid #ffffff59}
+#knob{width:40px;height:40px;background:#ffffff8c}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;outline:0}
+#hud,#panel{position:fixed;left:0;right:0;pointer-events:none}
+body:before{content:'';position:fixed;z-index:1;inset:0 0 auto;height:130px;background:linear-gradient(#050d2499,#050d2400);pointer-events:none}
+#hud,#panel,#gap,#fuelbar,#pads,#tip{z-index:2;text-shadow:0 1px 8px #050d24cc}
+#hud{top:0;display:flex;align-items:flex-start;gap:8px;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+#dist{font-size:26px;font-weight:700;line-height:44px;font-variant-numeric:tabular-nums;flex:1}
+button{font:inherit;color:#fff;border-radius:10px;min-width:44px;min-height:44px;padding:0 16px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
+#hud button{padding:0;display:grid;place-items:center}
+svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#panel{top:max(9vh,64px,env(safe-area-inset-top) + 56px);padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));text-align:center}
+h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:800;letter-spacing:-.03em}
+#panel p{margin:0 auto 6px;max-width:44ch;text-wrap:balance;text-shadow:0 1px 6px #081430}
+#panel .go{font-weight:700;display:table;position:relative;padding:2px 12px;border-radius:10px}
+@media(min-height:520px){#panel .go{margin-top:14px;margin-bottom:12px}}
+#how{padding-top:12px}
+#next{white-space:nowrap}
+#map{display:flex;justify-content:center;gap:6px;margin:10px 0}
+#map i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;font:600 18px system-ui,sans-serif}
+#map .now{outline:2px solid #fff;outline-offset:2px}
+#map svg{width:30px;height:30px}
+.row{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+#card{border:1px solid var(--rim);padding:12px;border-radius:16px;background:var(--glass);background-color:#0c1c42;color:#fff}
+#card::backdrop{background:#050d24cc}
+#shot{display:block;margin:auto;height:min(calc(100dvh - 130px),150vw);aspect-ratio:9/16;border-radius:8px;-webkit-touch-callout:default}
+[hidden]{display:none!important}
+@media (max-height:420px){#panel:not(.pause){top:max(18px,env(safe-area-inset-top))}#map{margin:4px 0}}
+@media (max-height:300px){#bb{transform:translate(-100px,122px)}}
+#panel.late{animation:show .3s .25s both}
+@keyframes show{from{opacity:0;visibility:hidden}}
+</style>
+</head>
+<body>
+<canvas id="cv" tabindex="0" role="application" aria-label="Aurora. Arrow keys turn, Up goes faster, Down slows, Space jumps, X is the booster."></canvas>
+<div id="hud">
+<div id="dist"></div>
+<button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+<button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button>
+</div>
+<div id="gap" hidden><div><div id="fill"></div></div><div id="gapT"></div><div id="next"></div></div>
+<div id="fuelbar" hidden>Booster<div><div id="fuel"></div></div></div>
+<div id="tip" hidden></div>
+<div id="pads" hidden><i id="bj">Jump</i><i id="bb">Boost</i><i id="pad" hidden><i id="knob"></i></i></div>
+<div id="panel" aria-live="polite">
+<h1 id="big"></h1><p id="l1"></p><p id="l2"></p><div id="map" aria-hidden="true"></div><p id="ask"></p><div id="keys"><span><kbd>←</kbd> <kbd>→</kbd> Turn</span><span><kbd>↑</kbd> Faster</span><span><kbd>↓</kbd> Slower</span><span><kbd>Space</kbd> Jump</span><span><kbd>X</kbd> Booster</span></div><p id="l3" class="go"></p>
+<div class="row"><button id="show">Share this run</button><button id="today">Today's mountain</button><button id="fresh">New mountain</button><button id="install" hidden>Install app</button></div>
+<div class="row" id="from">Start in <button id="s2">Spring</button><button id="s3">Summer</button><button id="s4">Autumn</button></div>
+<p id="how" hidden></p>
+</div>
+<dialog id="card" aria-label="Your run as a picture"><img id="shot" alt="A picture of your run with its distance, time and top speed"><div class="row"><button id="send">Share</button><button id="file">Save picture</button><button id="back">Back</button></div></dialog>
+<script>/*CORE*/</script>
+<script>/*MOTION*/</script>
+<script>/*SCENE*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+# Aurora
+
+**Play it: https://spark-and-draft.vercel.app/aurora/**
+
+![The same mountain in winter, spring, summer and autumn](screenshot.jpg)
+
+Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 60 KB): no libraries, no server, no tracking.
+
+Turn between trees, rocks and snowmen, jump over logs, fly off ramps. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
+
+Every season has its own danger on the run too: streams to jump, fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point.
+
+The way down also leads through six places, in a new order on every mountain, and in each one somebody waits beside the run. You do not know who until you get there.
+
+After a run, "Share this run" makes a picture for your WhatsApp or Instagram status: you in the season you reached, your metres, time, top speed and longest jump, and your way down as a line, like a track in Strava, in the colours of the seasons. Sharing needs an `https` address; "Save picture" works everywhere.
+
+## Controls
+
+| | Laptop | Phone |
+|---|---|---|
+| Turn | Left and Right, or A and D | Drag left or right, anywhere |
+| Go faster | Up, or W | Push the same finger up |
+| Slow down | Down, or S | Pull it down |
+| Jump (hold to jump higher) | Space, or J | Jump button, or a quick tap |
+| Booster | X, or E or Shift | Boost button |
+| Pause, sound | P or Esc, M | Corner buttons |
+
+With a mouse: drag to turn, click to jump, right button for the booster.
+
+## Play
+
+Open the address above, or build the game (see Develop) and open `dist/index.html`. It needs a browser that has WebGL 2 (any current Chrome, Edge, Firefox or Safari should; so far only Chrome on Windows has been tested).
+
+To play on a phone, connect it to the same Wi-Fi as the laptop, run this in the project folder, then open `http://<laptop IP>:8150` on the phone. Windows may ask to allow Python on private networks. Press Ctrl+C to stop.
+
+    python -m http.server 8150 --directory dist
+
+## Install as an app
+
+This needs an `https` address, like the one above. It does not work from a file or from a laptop's Wi-Fi address.
+
+- **Android:** open the address in Chrome and press "Install app", or use the Chrome menu.
+- **iPhone, iPad:** open it in Safari, tap Share, then Add to Home Screen. Open the app once while online.
+- **Windows, Mac, Linux:** press "Install app" in Chrome or Edge. In Safari on a Mac: File, then Add to Dock.
+
+After that it opens from its own icon and works with no internet. A new version downloads when you leave the game and starts the next time you open it.
+
+To publish, put the whole `dist` folder on any static host.
+
+## Develop
+
+Needs only Node. Nothing to install.
+
+    node tools/build.js     # src/ -> dist/index.html
+    npm test                # tests of the rules and the movement
+    node tools/sim.js       # how long different players last
+    node tools/app-check.js # install, offline, updates, controls, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
+    node tools/icons.js     # after changing src/app/icon.svg (needs Python with Pillow)
+    node tools/perf.js 4    # loading and frame speed, CPU 4x slower (uses installed Chrome)
+
+The mood is inspired by Alto's Adventure and SSX. No code, art or sound comes from them.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).

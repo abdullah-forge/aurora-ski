@@ -1,0 +1,7 @@
+{
+  "name": "aurora-ski",
+  "private": true,
+  "license": "MIT",
+  "version": "0.0.1",
+  "scripts": { "build": "node tools/build.js", "test": "node --test \"test/*.test.js\"", "sim": "node tools/sim.js" }
+}
