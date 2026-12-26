@@ -90,7 +90,7 @@ function card() {                                       // the empty frame opens
 }
 function paint() {
   const W = 1080, H = 1920, c = document.createElement('canvas'), q = c.getContext('2d'), r = run, i = season(r.at), S = SEASONS[i], year = (r.at + 3) / 4 | 0; c.width = W; c.height = H;
-  targets(W, H); cam = null; draw(1, 0, { y: r.y + 60, vy: 90, air: true, out: 0, safe: 0, over: 0, whole: 1, fade: 0, near: .4, snow: r.x - 260, puffs: [] }); q.drawImage(cv, 0, 0); targets(); cam = null; draw(1, 0);
+  targets(W, H); cam = pose = null; draw(1, 0, { y: r.y + 60, vy: 90, air: true, out: 0, safe: 0, over: 0, whole: 1, fade: 0, near: .4, snow: r.x - 260, puffs: [] }); q.drawImage(cv, 0, 0); targets(); cam = pose = null; draw(1, 0);   // without the old pose, or the skis would stay on the snow and the legs stretch down to it
   const g = q.createLinearGradient(0, 1080, 0, H); g.addColorStop(0, '#050d2400'); g.addColorStop(1, '#050d24e6'); q.fillStyle = g; q.fillRect(0, 0, W, H);
   const say = (t, x, y, size, bold = 600) => { q.font = bold + ' ' + size + 'px system-ui,sans-serif'; q.fillText(t, x, y); }, X = 90, far = r.x - r.x0;
   // your way down as a line, like a track on a map, ending at you: where you were at 81 points. Its bends are drawn much stronger than they are, or it would look straight
