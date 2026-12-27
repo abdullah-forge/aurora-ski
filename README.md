@@ -4,11 +4,11 @@
 
 ![The same mountain in winter, spring, summer and autumn](screenshot.jpg)
 
-Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 62 KB to download): no libraries, no tracking, and no account needed.
+Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 68 KB to download): no libraries, no tracking, and no account needed.
 
-Turn between trees, rocks and snowmen, jump over logs, fly off ramps. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
+Carve between trees, rocks and snow fences, jump over logs, fly off ramps. A hard turn costs a little speed and throws up snow. Brushing a tree makes you stumble; hitting it square is a crash. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
 
-Every season has its own danger on the run too: streams to jump, fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point.
+Every season has its own danger on the run too: streams to jump (two low notes and an orange hint come first), fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point.
 
 The metres of all your runs add up. At 10,000, 15,000, 25,000 and 35,000 m you get a new outfit, in the middle of the run: a wool hat, a speed suit, a fox suit and a space suit. The Outfit button on the title changes what you wear; an outfit you do not have yet is locked and shows only as a dark shape. In a race your friends see it too, with the jacket in the colour of your place in the room.
 
@@ -26,10 +26,11 @@ After a run, "Share this run" makes a picture for your WhatsApp or Instagram sta
 | Jump (hold to jump higher) | Space, or J | Jump button, or a quick tap |
 | Booster | X, or E or Shift (hold) | Tap Boost once; tap again to stop |
 | Pause, sound | P or Esc, M | Corner buttons |
+| Start the same mountain again | R, in a pause or after a run | Restart, in a pause |
 
 With a mouse: drag to turn, click to jump, right button for the booster.
 
-On a phone, **Controls**, on the title and in a pause, lets you drag Jump and Boost to where your thumbs are, make them bigger, smaller or fainter, and turn faster or slower. Upright and sideways each keep their own places.
+**Settings**, on the title and in a pause, has the steering speed, inverted steering, the camera shake, the volume of everything and of the effects, and on a laptop a new key for every action. On a phone it also lets you drag Jump and Boost to where your thumbs are and make them bigger, smaller or fainter. Upright and sideways each keep their own places.
 
 ## Play
 
@@ -61,7 +62,7 @@ A race needs internet all the time and cannot be paused: five seconds away from 
 
 ## Leaderboard and sign-in
 
-On the address above, the Leaderboard button shows today's mountain and the best runs ever. Signing in (Google or email) is optional: it puts your runs on the board and keeps your seasons, friends and best runs on all your devices. Nothing is fetched for it until somebody presses the button. The board is a wooden race board that hangs on chains; its wood, medals, cloth and snow are drawn on your device for the season you are in, so no pictures are downloaded. A copy you build yourself has no leaderboard unless you connect your own Firebase project: see [cloud/README.md](cloud/README.md).
+On the address above, the Leaderboard button shows today's mountain and the best runs ever. Signing in (Google or email) is optional: it puts your runs on the board and keeps your seasons, friends and best runs on all your devices. Nothing is fetched for it until somebody presses the button. A copy you build yourself has no leaderboard unless you connect your own Firebase project: see [cloud/README.md](cloud/README.md).
 
 ## Develop
 
@@ -70,7 +71,7 @@ Needs only Node. Nothing to install.
     node tools/build.js     # src/ -> dist/index.html
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
-    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, places, seasons, outfits, picture to share, odd windows (uses installed Chrome)
+    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, settings and keys, places, seasons, outfits, picture to share, odd windows (uses installed Chrome)
     node tools/rules-check.js # what the database of the leaderboard and the races allows (needs Java and Firebase's database emulator)
     node tools/race-sim.js  # hundreds of races without a browser: how long they last, who is caught first, how often the lead changes
     node tools/race-check.js  # a race between three and six players with a mobile connection (the same)

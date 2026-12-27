@@ -1,6 +1,6 @@
 // Joins src/ into one page, dist/index.html, adds the app files (icons, manifest, offline worker) and fails above the size limit.
 const fs = require('fs'), path = require('path'), z = require('zlib'), root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, 'src', f), 'utf8');
-const LIMIT = 62 * 1024;   // 60 before the outfits and Home
+const LIMIT = 68 * 1024;
 // Spaces that say nothing go: not next to two words, two pluses or two minuses. Strings, patterns and page text stay as they are. A line end goes only after ; { or , where it can mean nothing (not after a # line of a shader), so no semicolon can go missing. The last ; before a } goes, and const becomes let (the sources keep const, and a wrong step would not compile below).
 const tight = t => t.replace(/(.?)[ \t]+(?=(.?))/g, (m, a, b) => a + (/[\w$]/.test(a) && /[\w$]/.test(b) || a && a === b && /[+-]/.test(a) ? ' ' : '')).replace(/^(?!#)(.*[;{,])\n+(?!#)/gm, '$1');
 const PIECE = /`(?:\\[^]|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|(?<=[(,=:[!&|?{};]\s*)\/(?![*\/ ])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^\/\\\n])+\/[a-z]*/g;
@@ -10,7 +10,7 @@ const code = f => small(rd(f).replace(/\r/g, '').replace(/^\/\/ .*\n|(?<=\S) {1,
 const conf = path.resolve(root, process.env.CLOUD_CONFIG || 'cloud/config.json'), club = fs.existsSync(conf) ? small((['cloud', 'danger', 'race'].map(f => fs.readFileSync(path.join(root, 'cloud', f + '.js'), 'utf8')).join('')).replace(/\r/g, '').replace(/^\/\/ .*\n|(?<=\S) {1,}\/\/ .*$|^ +\/\/ .*\n/gm, '').replace(/^ +/gm, '')).replace('/*CONFIG*/{}', () => JSON.stringify(JSON.parse(fs.readFileSync(conf, 'utf8')))) : '';
 if (club) new (require('vm').Script)(club);
 const page = rd('index.html').replace('/*CORE*/', () => code('core.js')).replace('/*MOTION*/', () => code('motion.js')).replace('/*SCENE*/', () => code('scene.js')).replace('/*GAME*/', () => code('game.js').replace('/*CLOUD*/', club && 'cloud.js?' + require('crypto').createHash('sha256').update(club).digest('hex').slice(0, 8)));
-for (const s of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) new (require('vm').Script)(s[1]);   // the four files share one scope: stop here if a name is used twice
+new (require('vm').Script)([...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(s => s[1]).join('\n;'));   // the four files share one scope: stop here if a name is used twice
 // the version is a fingerprint of everything that ships, so any change makes installed copies update
 const app = path.join(root, 'src/app'), out = path.resolve(root, process.env.OUT || 'dist'), files = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'shot-phone.jpg', 'shot-laptop.jpg'], h = require('crypto').createHash('sha256').update(page).update(rd('app/sw.js')); for (const f of files) h.update(fs.readFileSync(path.join(app, f)));
 const version = h.digest('hex').slice(0, 10), stamp = t => t.replace('/*VERSION*/', version), html = stamp(page);

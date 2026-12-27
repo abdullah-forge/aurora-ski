@@ -3,7 +3,7 @@
 // Nobody is in charge of the skiing: every device runs its own skier and tells the others eight times a second where it is. The danger is one for all (danger.js) and follows whoever is last. The mountain is never sent, only its seed. The database only passes messages on; database.rules.json says who may write what.
 // races/<code>: v the game's version, h the seat of the host, t when it was last used, p/<seat> who sits there {u, n}, go the start {r, seed, at, w}, s/<seat> where a skier is, o/<seat> caught {r, m, t}, win {r, i, b}. r counts the races of a room, so nothing has to be cleaned up between two.
 Cloud.race = (() => {
-  const { C, SDK, have, el, btn, fresh, dress, wood } = Cloud.kit, MAX = 6, LAG = .24, EVERY = 125, SILENT = 6000, AWAY = 5000;   // LAG: how a friend steers and jumps is shown this many seconds late, so there is nearly always a next message to glide to; how far a friend is, is carried on to now; SILENT: ms without a word before somebody counts as gone
+  const { C, SDK, have, el, btn, fresh, dress } = Cloud.kit, MAX = 6, LAG = .24, EVERY = 125, SILENT = 6000, AWAY = 5000;   // LAG: how a friend steers and jumps is shown this many seconds late, so there is nearly always a next message to glide to; how far a friend is, is carried on to now; SILENT: ms without a word before somebody counts as gone
   const SUITS = [['red', [.82, .05, .025], '#e5442f'], ['blue', [.02, .16, .8], '#3f7df0'], ['green', [.03, .42, .08], '#3fb34f'], ['orange', [1, .3, .01], '#ff9a2e'], ['violet', [.3, .05, .62], '#a66be8'], ['black', [.03, .03, .04], '#30343c']];
   let F = null, D, db, uid, skew = 0, linked = false, cutAt = 0, code = '', seat = -1, room = null, stop = null, gone, nick = '', seen = 0, box, shown = '', busy = false, game = null, result = null, hud = null, kept = null;
   const now = () => Date.now() + skew, at = p => D.ref(db, `races/${code}/${p}`), here = i => room?.p?.[i];
@@ -104,7 +104,7 @@ Cloud.race = (() => {
       if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = T + left * 1000; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
     if (state === 'play') {
       me.m = run.score; if (T - g.last > AWAY || !linked && T - cutAt > SILENT) { g.away = true; caught(); }   // a race cannot be paused: who looks away for five seconds, or has no internet for six, is out
-      else if (linked && T - g.sent > EVERY) word();
+      else if (linked && (T - g.sent > EVERY || run.out > 0 && !g.fell)) word(); g.fell = run.out > 0;   // a fall is told at once: until then the others see you go on at full speed
     } g.last = T;
     for (const r of g.list) if (r !== me) { glide(r); if (!r.out && left < -SILENT / 1000 && T - r.seen > SILENT) r.out = { m: r.m, t: now(), gone: true }; }
     if (state === 'watch') { while (g.wall.t < clock1()) hunt(); if (!g.eye || g.eye.out && !g.win) { const L = g.list.filter(r => !r.out && r !== me).sort((a, b) => b.m - a.m); if (L[0]) watch(L[0]); } if (g.eye) look(); }
@@ -124,7 +124,7 @@ Cloud.race = (() => {
   const clear = q => { for (const [k, far] of [['items', 400], ['sparks', 60], ['ramps', 500]]) while (q[k].length && q[k][0].x < q.x - far) q[k].shift(); };
   function look() {
     const p = game.eye.now, q = run; q.x = p.x; q.grow(); clear(q); Object.assign(q, { z: p.z, y: q.ground(p.x, p.z) + Math.max(0, p.h), vx: p.vx, vy: p.vy, vz: p.vz, air: p.air, flight: p.air ? 1 : 0, steer: p.steer, boosting: p.boosting, ram: p.boosting ? 1 : 0, down: p.brake, tucked: p.tuck ? 1 : 0, out: p.out, fuel: p.fuel, snow: game.wall.x, n: p.n || 0, at: q.leg(p.x) });
-    prev = { x: q.x, y: q.y, z: q.z }; mark(q.x, q.z, !q.air, q.boosting ? 1 : 0);
+    prev = { x: q.x, y: q.y, z: q.z }; mark(q.x, q.z, !q.air, q.boosting ? 1 : 0, q.steer);
   }
   function won(i) { const g = game, w = g.win = g.list.find(r => r.i === i) || g.list[0]; big(w.i === seat ? 'You win' : w.n + ' wins', 3200); for (const k of [0, 2, 4, 7, 9]) setTimeout(bell, k * 90, k); setTimeout(() => { if (game === g) home(); }, 3200); }
   function home() {                                      // back to the room, with the result on the board
@@ -136,17 +136,18 @@ Cloud.race = (() => {
   const CSS = `.crew{position:fixed;inset:0;z-index:2;pointer-events:none;font-weight:600;text-shadow:0 1px 4px #050d24,0 0 2px #050d24}
 .crew ul{list-style:none;margin:0;padding:0;position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(170px,100vw - 206px);font-size:14px;line-height:22px}
 .crew li{display:flex;gap:7px;align-items:center}.crew li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}.crew li b{font-variant-numeric:tabular-nums}.crew li.next b{color:#ffa593}.crew li.next b::before{content:'last '}.crew li.out{opacity:.6}.crew li.out span{text-decoration:line-through}
-.crew i,.club li i.suit{flex:none;width:12px;height:12px;border-radius:2px;border:1px solid #fff9}.club li i.suit{width:20px;height:20px;margin:0 6px;border-color:#0006}
+.crew i,.club li i.suit{flex:none;width:12px;height:12px;border-radius:2px;border:1px solid #fff9}.club li i.suit{width:16px;height:16px;margin:0 4px}
 .crew .big{position:absolute;left:12px;right:12px;top:30%;text-align:center;font-weight:800;font-size:clamp(40px,13vmin,120px);line-height:1.05;letter-spacing:-.02em;unicode-bidi:plaintext}.crew .big.n{font-size:clamp(110px,34vmin,300px)}
 .crew .low{position:absolute;left:12px;right:12px;bottom:max(24px,env(safe-area-inset-bottom) + 12px);text-align:center;font-size:18px}
 .crew .low.up{bottom:auto;top:max(20vh,150px)}
 .crew .tag{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;will-change:transform;max-width:130px;overflow:hidden;text-overflow:ellipsis;border-bottom:3px solid}
-.crew dialog{pointer-events:auto;top:34%;margin:0 auto;padding:16px 18px;border:1px solid var(--rim);border-radius:12px;background:#0c1c42;color:#fff;text-align:center}.crew dialog p{margin:0 0 12px}
-@media(max-height:420px){.crew ul{right:auto;left:max(14px,env(safe-area-inset-left));top:136px;width:min(170px,21vw);font-size:13px;line-height:18px}}
-#crew ol{margin-top:9px}@media(min-width:600px){#crew ol{grid-row:2/4}}
-.racing #tip{top:max(36vh,206px)}.racing:has(.big:not(:empty)) #tip{visibility:hidden}
+.crew dialog{pointer-events:auto;top:34%;margin:0 auto;text-align:center}.crew dialog p{margin:0 0 12px}
+@media(max-height:420px){.crew ul{right:auto;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 154px);width:190px;font-size:13px;line-height:18px}}
+#crew ol{margin-top:12px}@media(min-width:600px){#crew ol{grid-row:2/4}}
+@media(min-height:421px){.racing #tip{top:max(36vh,206px)}}.racing:has(.big:not(:empty)) #tip{visibility:hidden}
+@media(max-width:599px) and (min-height:421px){.crew ul{top:calc(max(12px,env(safe-area-inset-top)) + 156px);width:170px}.racing #tip,.crew .low.up{top:max(36vh,env(safe-area-inset-top) + 308px)}}
 .club .code{display:block;font-size:46px;font-weight:800;line-height:1.1;letter-spacing:.1em;margin:0 0 10px;-webkit-user-select:text;user-select:text}.club .who input.up{text-transform:uppercase;letter-spacing:.1em;font-weight:700}
-@media(prefers-reduced-motion:no-preference){.crew .big:not(:empty){animation:pop .5s var(--spring)}}`;
+@media(prefers-reduced-motion:no-preference){.crew .big:not(:empty){animation:rise .2s var(--out)}}`;
   let styled = false; const style = () => { if (!styled) document.head.append(el('style', { textContent: CSS })); styled = true; };
   function signs() {
     style(); hud = el('div', { className: 'crew' }, el('ul'), el('div', { className: 'big' }), el('div', { className: 'low' })); hud.children[1].setAttribute('role', 'status'); hud.ask = el('dialog', {}, el('p', { textContent: 'Leave the race? It goes on without you.' }), btn('Keep going', () => { hud.ask.close(); cv.focus(); }), ' ', btn('Leave', () => leave()));
@@ -164,7 +165,7 @@ Cloud.race = (() => {
     }
   }
 
-  // --- the room on the wooden board
+  // --- the room
   const act = job => async e => { e?.preventDefault?.(); if (busy) return; busy = true; tell1('One moment'); lock(); let say = ''; try { say = await job() || ''; } catch (x) { say = oops(x); } busy = false; paint(); lock(); if (box.open) tell1(say); }, lock = () => { for (const b of box.querySelectorAll('.who button')) b.disabled = busy || b.dataset.no === '1'; };
   const link = () => location.origin + location.pathname + '#' + code;
   async function send() { const t = `Race me in Aurora. Room code ${code}`; if (navigator.share && touch) return navigator.share({ title: 'Aurora', text: t, url: link() }).catch(() => {}); try { await navigator.clipboard.writeText(t + ' ' + link()); tell1('Copied. Paste it to your friends.'); } catch { tell1('Tell your friends the code: ' + code); } }
@@ -186,15 +187,15 @@ Cloud.race = (() => {
   let wish = '';
   function paint() {
     if (!box?.open || code && (seat < 0 || !room)) return; const key = JSON.stringify([code, room?.p, room?.h, !!result, code && on1()]); if (key === shown) return; shown = key; box.querySelector('.bar button').textContent = code ? 'Leave' : 'Close';
-    const list = box.querySelector('ol'); list.replaceChildren(...upper()); [...list.children].forEach((l, i) => l.style.setProperty('--n', i)); box.querySelector('.who').replaceChildren(...lower()); lock();
+    const list = box.querySelector('ol'); list.replaceChildren(...upper()); box.querySelector('.who').replaceChildren(...lower()); lock();
   }
   setInterval(() => { if (code && box?.open) paint(); }, 2000);   // somebody else's race can end without a word
   function open() {
     style(); if (!box) {
-      dress(); box = el('dialog', { id: 'crew', className: 'club' }, el('div', { className: 'hang' }), el('div', { className: 'in' }, el('div', { className: 'bar' }, el('h2', { id: 'crewT', textContent: 'Race friends' }), btn('Close', () => { if (busy) return; if (code) leave(); else box.close(); })), el('ol'), el('div', { className: 'side' }, el('div', { className: 'who' }), el('p')))); box.setAttribute('aria-labelledby', 'crewT'); box.querySelector('.side>p').setAttribute('role', 'status');
-      box.oncancel = e => { if (busy || code) e.preventDefault(); if (!busy) leave(); }; box.onclose = () => { if (game) return; cv.focus(); if (state !== 'play') screen(); }; box.onclick = e => { if (e.target === box && !code && !busy) box.close(); }; document.body.append(box); let late; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (box.open) wood(box).catch(() => {}); }, 300); });
+      dress(); box = el('dialog', { id: 'crew', className: 'club' }, el('div', { className: 'in' }, el('div', { className: 'bar' }, el('h2', { id: 'crewT', textContent: 'Race friends' }), btn('Close', () => { if (busy) return; if (code) leave(); else box.close(); })), el('ol'), el('div', { className: 'side' }, el('div', { className: 'who' }), el('p')))); box.setAttribute('aria-labelledby', 'crewT'); box.querySelector('.side>p').setAttribute('role', 'status');
+      box.oncancel = e => { if (busy || code) e.preventDefault(); if (!busy) leave(); }; box.onclose = () => { if (game) return; cv.focus(); if (state !== 'play') screen(); }; box.onclick = e => { if (e.target === box && !code && !busy) box.close(); }; document.body.append(box);
     }
-    shown = ''; if (!box.open) box.showModal(); tell1(''); paint(); wood(box).catch(() => {});
+    shown = ''; if (!box.open) box.showModal(); tell1(''); paint();
   }
   return Object.assign(async () => {
     const h = location.hash.slice(1).toUpperCase(); if (await fresh()) return; if (/^[A-Z2-9]{5}$/.test(h)) { wish = h; history.replaceState(null, '', location.pathname + location.search); } nick ||= save.nick || Cloud.kit.name() || ''; open(); connect().catch(e => tell1(oops(e)));

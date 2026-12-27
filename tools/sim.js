@@ -12,7 +12,7 @@ function person(seed, { late, every, miss, tuck, boost, jump }) {
       for (const o of g.items) { const t = (o.x - g.x) / v; if (t > 1.7) break; if (t > .05) near.push([o, t]); }
       const u0 = g.z - mid(g.x);
       for (let u = -half + 12; u <= half - 12; u += 11) {                       // how good is each lane
-        let s = -Math.abs(u - u0) * .5 - Math.max(0, Math.abs(u) - half * .6) * .6; for (const [o, t] of near) { const d = Math.abs(o.u - u); if (d < o.r + 17) s -= (o.k === 'stream' ? 0 : o.jump && jump ? 25 : o.k === 'man' ? 30 : 160) / (.4 + t); }
+        let s = -Math.abs(u - u0) * .5 - Math.max(0, Math.abs(u) - half * .6) * .6; for (const [o, t] of near) { const d = Math.abs(o.u - u); if (d < o.r + 17) s -= (o.k === 'stream' ? 0 : o.jump && jump ? 25 : o.k === 'fence' ? 30 : 160) / (.4 + t); }
         for (const q of g.sparks) { const t = (q.x - g.x) / v; if (t > 1.5) break; if (t > .1 && q.on && Math.abs(q.z - mid(q.x) - u) < 14) s += 5; } if (s > best) { best = s; goal = u; }
       }
       if (r() < miss) goal += (r() - .5) * 90;

@@ -44,6 +44,21 @@ test('a tree throws you down once, the booster breaks it, and a fall never takes
   const at = boost => { const r = new Run(5); r.items = [{ k: 'tree', x: 60, u: 0, z: 0, y: r.ground(60, 0), r: 5, h: 70, id: 0 }]; r.fuel = 1; let falls = 0, broke = 0; for (let i = 0; i < 240; i++) { r.press('boost', boost); r.step(); if (r.hit) r.how === 'fall' ? falls++ : broke++; } return [falls, broke, r.dead]; };
   assert.deepStrictEqual(at(false), [1, 0, false]); assert.deepStrictEqual(at(true), [0, 1, false]);
 });
+test('how you hit a tree matters: past its edge you only brush it, at its shoulder you stumble, in the middle you crash', () => {
+  const at = u => { const r = new Run(5); for (let i = 0; i < 90; i++) { r.items = []; r.ramps = []; r.step(); } const v = r.vx, o = { k: 'tree', x: r.x + 6, z: r.z - u, u: 0, y: r.y, r: 5, h: 70, id: 0 }; r.items = [o]; r.step(); return [r.how, r.vx / v, r.reel > 0, r.out > 0, r.woe?.[0]]; };
+  const [a, b, c] = [9, 6.5, 2].map(at); assert.deepStrictEqual([a[0], b[0], c[0]], ['brush', 'clip', 'fall']); assert.ok(a[1] > .8 && b[1] < .62 && c[1] < .35, [a[1], b[1], c[1]].join()); assert.deepStrictEqual([a[2], b[2], b[3], c[3], b[4], c[4], a[4]], [false, true, false, true, 'tree', 'tree', undefined]);
+});
+test('passing a tree by less than a metre gives a little energy, passing it far away or touching it does not', () => {
+  const by = u => { const r = new Run(5); for (let i = 0; i < 60; i++) { r.items = []; r.ramps = []; r.step(); } r.fuel = .2; r.sparks = []; r.items = [{ k: 'tree', x: r.x + 20, z: r.z - u, u: 0, y: r.y, r: 5, h: 70, id: 0 }]; let n = 0; for (let i = 0; i < 40; i++) { r.sparks = []; r.items = r.items.slice(0, 1); r.step(); n += r.shave; } return [n, +(r.fuel - .2).toFixed(3)]; };
+  assert.deepStrictEqual([14, 30, 9].map(by), [[1, .03], [0, 0], [0, 0]]);
+});
+test('a jump is quick and heavy, and says how hard it came down', () => {
+  let air = 0, thud = 0; const r = steady((r, s) => { r.press('jump', s > 1 && s < 1.03); if (r.air) air += STEP; thud = Math.max(thud, r.thud); }, 2); assert.ok(air > .4 && air < .62, 'in the air for ' + air); assert.ok(thud > 200, 'came down at ' + thud); assert.ok(!r.air);
+});
+test('a hard turn costs a little speed, sliding costs more, and the skis slide more when fast', () => {
+  const at = (set, vx) => { const r = new Run(5); let skid = 0; for (let i = 0; i < 200; i++) { r.items = []; r.ramps = []; r.sparks = []; if (vx) r.vx = vx; set(r, i); r.step(); skid = Math.max(skid, r.skid); } return [r.vx, skid]; }, turn = (r, i) => r.steer = i % 60 < 30 ? 1 : -1;
+  const [a] = at(() => {}), [b] = at(turn); assert.ok(b < a && b > a * .8, `${b} of ${a}`); assert.ok(at(turn, 600)[1] > at(turn, 200)[1] * 1.6, 'slides more when fast');
+});
 test('the booster lights up only for a full tap, and its shield ends soon after the flame', () => {
   const r = new Run(5); r.fuel = r.R.least + .001; let burn = 0, shield = 0; for (let i = 0; i < 300; i++) { r.items = []; r.ramps = []; r.press('boost', i < 6); r.step(); if (r.boosting) burn += STEP; else if (r.ram > 0) shield += STEP; }
   near(burn, r.R.tap, .03, 'seconds of flame'); assert.ok(shield > .3 && shield < .9, 'shield ' + shield);
@@ -99,10 +114,10 @@ test('a run can start in any season: same mountain, metres from there, and a fas
     const t = from => median(Array.from({ length: 8 }, (_, i) => { const r = new Run(i + 1, RULES, from); while (!r.dead) { r.bot(); r.step(); } return r.score; })); assert.ok(t(leg) < t(0), 'a late start is no short cut to a record'); }
 });
 test('each place is played its own way', () => {
-  const sum = Array.from({ length: 7 }, () => ({ ramps: 0, log: 0, man: 0, other: 0, sparks: 0, way: 0 }));
+  const sum = Array.from({ length: 7 }, () => ({ ramps: 0, log: 0, fence: 0, other: 0, sparks: 0, way: 0 }));
   for (let s = 0; s < 40; s++) { const r = new Run(s); for (r.x = 0; r.x < STARTS[7] - 3000; r.x += 500) r.grow(); let x = -1; for (const q of r.sparks) { assert.ok(q.x >= x, 'crystals in order'); x = q.x; }
     const at = o => sum[r.way[r.leg(o.x)]]; for (const p of r.ramps) at(p).ramps++; for (const o of r.items) at(o)[o.k in sum[0] ? o.k : 'other']++; for (const q of r.sparks) at(q).sparks++; for (let i = 0; i < 7; i++) sum[r.way[i]].way += STARTS[i + 1] - STARTS[i]; }
-  const most = key => sum.map((q, i) => [q[key] / q.way, i]).sort((a, b) => b[0] - a[0])[0][1]; assert.equal(most('man'), 1, 'snowmen in the village'); assert.equal(most('log'), 2, 'logs in the wood'); assert.equal(most('ramps'), 3, 'ramps on the stairs'); assert.equal(most('sparks'), 5, 'crystals in the garden');
+  const most = key => sum.map((q, i) => [q[key] / q.way, i]).sort((a, b) => b[0] - a[0])[0][1]; assert.equal(most('fence'), 1, 'snow fences in the village'); assert.equal(most('log'), 2, 'logs in the wood'); assert.equal(most('ramps'), 3, 'ramps on the stairs'); assert.equal(most('sparks'), 5, 'crystals in the garden');
 });
 test('the skier never sinks, never goes backwards and never leaves the run', () => {
   for (const who of [r => r.bot(), r => { r.steer = Math.sin(r.n / 90); r.press('jump', r.n % 100 < 30); r.press('boost', r.n % 300 < 100); }]) { let x = -1; play(11, who, 200, r => { assert.ok(r.y >= r.ground(r.x, r.z) - 1e-6 && r.x > x && Math.abs(r.z - r.bend.at(r.x)) < r.half(r.x) + 16 && r.fuel >= 0 && r.fuel <= 1); x = r.x; }); }

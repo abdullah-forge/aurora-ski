@@ -3,22 +3,25 @@
 const STEP = 1 / 120;
 
 const RULES = {                    // tuned with tools/sim.js
-  pull: 520, fall: 640,            // push down the slope; gravity in the air
+  pull: 520, fall: 1150,           // push down the slope; gravity in the air: strong, so a jump is quick and heavy
   drag: .0021, tuck: .00118, brake: .009, airDrag: .0007, minSpeed: 70,   // air drag standing, tucked, braking, flying
   side: .74, sideMin: 125, sideMax: 300, grip: 10, airGrip: 4, bite: 1.7, led: 240,  // sideways speed as a part of forward speed, its limits, how fast it answers, how much faster when you turn round, let go or follow a finger, and the least sideways speed behind a finger
-  jump: 215, early: .13, late: .11, float: .55, floatTime: .3,            // jump speed; a press may come this early or late; holding the button makes the jump higher
-  hang: 60, light: .6, sink: 700,  // while you hold the button: near the top, where you rise or fall slower than `hang`, gravity is only this part of itself and you steer as on the snow; the fastest fall
-  lip: 70,                         // extra lift when leaving a ramp
-  boost: 340, burn: .38, spark: .05, flight: .1, least: .27, fuel: .5,    // booster push; fuel used per second; refill per crystal and per second of flight; least fuel to start (one full tap); fuel at the start
+  jump: 300, early: .13, late: .11, float: .5, floatTime: .3,             // jump speed; a press may come this early or late; holding the button makes the jump higher
+  hang: 70, light: .62, sink: 900, // while you hold the button: near the top, where you rise or fall slower than `hang`, gravity is only this part of itself and you steer as on the snow; the fastest fall
+  lip: 110,                        // extra lift when leaving a ramp
+  boost: 340, burn: .38, spark: .05, flight: .16, least: .27, fuel: .5,    // booster push; fuel used per second; refill per crystal and per second of flight; least fuel to start (one full tap); fuel at the start
   tap: .7, after: .4, shield: .8, ram: .04, calm: 400,   // one tap boosts at least this long; after it the skier still breaks through things for `after` seconds, or `shield` seconds while faster than `calm`; fuel each one costs
   keep: .3,                        // the tuck lasts this long after its key is let go, so a hand can move to the jump key
-  tumble: .85, safe: 1.5,          // seconds on the ground after a crash, and how long nothing can hit you after that
+  carve: .00035, scrub: .0008, slide: .25,   // speed lost to the edges in a hard turn, and while the skis slide sideways; at full speed the edges hold this much less, so the skis drift before they bite
+  tumble: 1, safe: 1.5,            // seconds on the ground after a crash, and how long nothing can hit you after that
+  graze: .8, clip: .52, reel: .55, // how far from its middle something is only brushed, or makes you stumble; inside that it is a crash. How long a stumble lasts
+  near: .03,                       // fuel for passing a tree or a rock by less than a metre
   rise: 200,                       // speed when getting up again
   gapStart: 900, gapMax: 1000, gapSnow: 600,   // the danger's distance at the start, the most it can fall behind, and the same in the first winter, where it is slowest
   snow: 140, snowUp: 1.2, late0: 90, pace: 1.15, close: 350,   // avalanche speed at the start, its growth per second, and for how many seconds it grows half as fast again; in the first winter it runs this much faster than your own usual speed until it is this close, so you see it coming, and only then goes at its own speed
   wide: 100, narrow: 74,           // half width of the run, early and late
   rest: 5,                         // seconds a new season's danger needs before it starts to catch up
-  splash: .68, heat: 1000, gust: 95,   // speed left after running into a stream; how hard hot air lifts; sideways speed of the autumn wind
+  splash: .68, heat: 1750, gust: 95,   // speed left after running into a stream; how hard hot air lifts; sideways speed of the autumn wind
 };
 
 function rng(a) {                  // mulberry32
@@ -46,9 +49,9 @@ class Curve {
 // Things on the run. h = how high you must be to pass over it; r = half its size sideways.
 // Groups of things beside the free line: [kind, how far down, how far to one side]. Used mirrored too. Later ones come further down the mountain.
 const GROUPS = [
-  [['tree', 0, 40]], [['rock', 0, 38], ['tree', 40, -52]], [['man', -14, 40], ['man', 14, 28], ['man', 14, 52]], [['tree', 0, 38], ['tree', 0, -38]],
+  [['tree', 0, 40]], [['rock', 0, 38], ['tree', 40, -52]], [['fence', -14, 40], ['fence', 14, 28], ['fence', 14, 52]], [['tree', 0, 38], ['tree', 0, -38]],
   [['rock', -30, 34], ['rock', 20, -36], ['tree', 50, 58]], [['tree', -80, 34], ['tree', 0, -34], ['tree', 80, 34]], [['log', 0, 62], ['rock', 0, -36]],
-  [['tree', 0, 34], ['tree', 0, 68], ['rock', 0, -34], ['tree', 0, -66]], [['rock', -60, -32], ['tree', -20, 32], ['tree', 20, 62], ['rock', 60, -34], ['man', 60, 34]],
+  [['tree', 0, 34], ['tree', 0, 68], ['rock', 0, -34], ['tree', 0, -66]], [['rock', -60, -32], ['tree', -20, 32], ['tree', 20, 62], ['rock', 60, -34], ['fence', 60, 34]],
   [['log', -40, 58], ['log', 40, -58]], [['tree', 0, 32], ['tree', 0, 60], ['tree', 0, 88], ['tree', 0, -32], ['tree', 0, -60], ['tree', 0, -88]],
 ];
 // The way down is cut into legs. Every leg is a place in a season: winter for the first two, then spring, summer, autumn, winter and so on, for ever.
@@ -57,7 +60,7 @@ const season = i => i < 2 ? 0 : (i - 1) % 4;      // 0 winter, 1 spring, 2 summe
 // What is common in each place: ramps below the first number, logs below the second, no crystals below the third, crystals in a row
 const TWIST = [[.2, .34, .5, 5], [.1, .14, .8, 5], [.12, .5, .5, 5], [.55, .6, .5, 5], [.1, .1, 0, 5], [.2, .3, 0, 9], [.2, .34, .5, 5]];
 // w = half its length along the way; jump = made to be jumped over. Stream: spring. Fire: summer. Bolt: autumn, a ring where lightning strikes
-const KIND = { tree: { r: 5, h: 70 }, rock: { r: 11, h: 13 }, log: { r: 30, h: 10, jump: 1 }, man: { r: 7, h: 24 }, stream: { r: 130, h: 5, w: 15, jump: 1 }, fire: { r: 16, h: 15, w: 12, jump: 1 }, bolt: { r: 15, h: 999, w: 12 } };
+const KIND = { tree: { r: 5, h: 70 }, rock: { r: 11, h: 13 }, log: { r: 30, h: 10, jump: 1 }, fence: { r: 7, h: 20 }, stream: { r: 130, h: 5, w: 15, jump: 1 }, fire: { r: 16, h: 15, w: 12, jump: 1 }, bolt: { r: 15, h: 999, w: 12 } };
 
 class Run {
   constructor(seed, rules = RULES, from = 0) {                 // from: the leg where the run begins
@@ -67,9 +70,9 @@ class Run {
     this.from = from; for (this.x = 0; this.x < STARTS[from]; this.x += 500) this.grow(); this.x = this.x0 = STARTS[from]; this.at = from; this.rest = 0;
     this.vx = 150; this.vz = 0; this.vy = 0; this.air = false; this.flight = 0; this.since = 0; this.onRamp = false;
     this.steer = 0; this.led = false; this.up = false; this.down = false; this.jumpKey = false; this.boostKey = false; this.wantJump = 0; this.rise = 0;   // what the player is pressing
-    this.fuel = rules.fuel; this.boosting = false; this.held = 0; this.ram = 0; this.tucked = 0; this.out = 0; this.safe = 0;
+    this.fuel = rules.fuel; this.boosting = false; this.held = 0; this.ram = 0; this.tucked = 0; this.out = 0; this.safe = 0; this.reel = 0; this.skid = 0; this.thud = 0; this.woe = null;   // reel: how long you still stagger; skid: how much the skis slide, 0 to 1; thud: how hard the last landing was; woe: the last thing that went wrong, [what, when]
     this.snow = this.x - rules.gapStart; this.n = 0; this.dead = false; this.combo = 0; this.lit = 0; this.gold = 0; this.crashes = 0; this.flights = 0;
-    this.landed = 0; this.got = 0; this.rich = false; this.hit = null; this.how = ''; this.jumped = false;   // what happened in this step
+    this.landed = 0; this.got = 0; this.rich = false; this.hit = null; this.how = ''; this.jumped = false; this.shave = 0;   // what happened in this step
     this.sky = []; this.grow(); this.z = this.bend.at(this.x) + this.line(this.x); this.y = this.ground(this.x, this.z);
   }
   get time() { return this.n * STEP; }
@@ -102,7 +105,7 @@ class Run {
       put('bolt', x, u + e * 36); if (r() < .3 + .4 * done) put('bolt', x + 30, u - e * 38); return row(many, x - 36 * (many >> 1));
     }
     if (i === 6 || (t < jump && i > 8)) {                      // a ramp, with crystals in the air behind it and room to land
-      const p = { x: x - 40, z: this.bend.at(x) + u, u, w: i === 6 ? 46 : 30, l: 72, h: 21 }; this.ramps.push(p); this.room = 170; for (let i = 0; i < 5; i++) { const s = (40 + i * 42) / 330; spark(p.x + p.l + s * 330, u, 12 + 250 * s - 320 * s * s); }
+      const p = { x: x - 40, z: this.bend.at(x) + u, u, w: i === 6 ? 46 : 30, l: 72, h: 21 }; this.ramps.push(p); this.room = 170; for (let i = 0; i < 5; i++) { const s = (36 + i * 34) / 330; spark(p.x + p.l + s * 330, u, 12 + 290 * s - this.R.fall / 2 * s * s); }
     } else if (t < log && i > 11) {                          // a fallen tree across the free line: jump
       put('log', x, u, { r: 30 + hard * 14 }); for (let i = -1; i < 2; i++) spark(x + i * 34, u, i ? 34 : 40);
     } else {
@@ -118,22 +121,23 @@ class Run {
   }
   step() {
     if (this.dead) return;
-    const R = this.R, d = STEP; this.n++; this.landed = 0; this.got = 0; this.rich = false; this.hit = null; this.jumped = false;
-    const lies = this.out > 0, steer = lies ? 0 : limit(this.steer, -1, 1), brake = this.down && !lies;
-    this.out = Math.max(0, this.out - d); if (lies && !this.out) this.vx = Math.max(this.vx, R.rise); this.safe = Math.max(0, this.safe - d); this.wantJump = Math.max(0, this.wantJump - d);
-    if (this.up) this.tucked = R.keep; else this.tucked = Math.max(0, this.tucked - d); const tuck = this.tucked > 0 && !this.down && !lies;
+    const R = this.R, d = STEP; this.n++; this.landed = 0; this.got = 0; this.rich = false; this.hit = null; this.jumped = false; this.shave = 0;
+    const lies = this.out > 0, steer = lies ? 0 : limit(this.steer, -1, 1) * (this.reel > 0 ? .4 : 1), brake = this.down && !lies;
+    this.out = Math.max(0, this.out - d); if (lies && !this.out) this.vx = Math.max(this.vx, R.rise); this.safe = Math.max(0, this.safe - d); this.reel = Math.max(0, this.reel - d); this.wantJump = Math.max(0, this.wantJump - d);
+    if (this.up) this.tucked = R.keep; else this.tucked = Math.max(0, this.tucked - d); const tuck = this.tucked > 0 && !this.down && !lies && !this.reel;
     this.boosting = !lies && (this.boosting ? this.fuel > 0 && (this.boostKey || this.held < R.tap) : this.boostKey && this.fuel > R.least);
     if (this.boosting) { this.held += d; this.ram = R.shield; this.fuel = Math.max(0, this.fuel - R.burn * d); } else { this.held = 0; this.ram = this.vx < R.calm ? Math.min(this.ram, R.after) : this.ram; this.ram = Math.max(0, this.ram - d); }
 
     // forward
     const m = this.slope(this.x, this.z), over = Math.max(0, Math.abs(this.z - this.bend.at(this.x)) - this.half(this.x));
-    let c = this.air ? R.airDrag : brake ? R.brake : lies ? .006 : tuck || this.boosting ? R.tuck : R.drag; if (!this.air) c += Math.abs(steer) * .0002 + over * .0003;
+    let c = this.air ? R.airDrag : brake ? R.brake : lies ? .006 : tuck || this.boosting ? R.tuck : R.drag; if (!this.air) c += steer * steer * R.carve + this.skid * R.scrub + over * .0003;
     this.vx += ((this.air ? 0 : -R.pull * m / Math.sqrt(1 + m * m)) + (this.boosting ? R.boost : 0) - c * this.vx * this.vx) * d; if (this.vx < R.minSpeed) this.vx = R.minSpeed;
 
     // sideways: a quarter of every bend is followed by itself, the rest is up to the player
     const want = steer * limit(this.vx * R.side, this.led ? R.led : R.sideMin, R.sideMax) * (this.up && !this.down ? .72 : 1) + this.bend.slope(this.x) * this.vx * .25 + this.wind(this.x);
     const hang = this.air && this.jumpKey && !lies && Math.abs(this.vy - m * this.vx) < R.hang;
-    this.vz += (want - this.vz) * Math.min(1, (this.air && !hang ? R.airGrip : R.grip * (steer && !this.led ? 1 : R.bite)) * (steer * this.vz < 0 ? R.bite : 1) * d);
+    const slip = Math.abs(want - this.vz), fast = limit((this.vx - 260) / 340, 0, 1); this.skid += ((this.air || lies ? 0 : limit(slip / 240 + (brake ? .35 + Math.abs(steer) * .5 : 0), 0, 1) * (.35 + .65 * fast)) - this.skid) * Math.min(1, 9 * d);
+    this.vz += (want - this.vz) * Math.min(1, (this.air && !hang ? R.airGrip : R.grip * (steer && !this.led ? 1 - R.slide * fast * Math.abs(steer) : R.bite)) * (steer * this.vz < 0 ? R.bite : 1) * d);
     this.z += this.vz * d; this.x += this.vx * d;
     const mid = this.bend.at(this.x), W = this.half(this.x), u = this.z - mid, s = u < 0 ? -1 : 1;
     if (u * s > W) { this.vz -= s * (u * s - W) * 95 * d; if (u * s > W + 15) { this.z = mid + s * (W + 15); this.vz = this.bend.slope(this.x) * this.vx; } }   // deep snow at the edge pushes back
@@ -146,7 +150,7 @@ class Run {
     this.vy = Math.max(this.vy - R.fall * (this.rise && this.rise < 9 ? R.float : hang ? R.light : 1) * d, -R.sink); this.y += this.vy * d;
     const g = this.ground(this.x, this.z), was = this.onRamp; this.onRamp = this.y <= g + 2 && !!this.ramp(this.x, this.z);
     if (this.y <= g && this.vy <= slope * this.vx + 1) {
-      if (this.flight > .4) { this.landed = this.flight; this.fuel = Math.min(1, this.fuel + R.flight * this.flight); if (this.flight > .6 && !lies) { this.combo++; this.flights++; } }
+      if (this.flight > .28) { this.landed = this.flight; this.thud = slope * this.vx - this.vy; this.fuel = Math.min(1, this.fuel + R.flight * this.flight); if (this.flight > .45 && !lies) { this.combo++; this.flights++; } }
       this.y = g; this.vy = slope * this.vx; this.air = false; this.flight = 0; this.since = 0; this.rise = 0;
     } else {
       if (was && !this.onRamp && !this.air) this.vy += R.lip; if (this.y < g) this.y = g;
@@ -158,12 +162,14 @@ class Run {
     for (const o of this.items) {
       if (o.x > this.x + 60) break; if (o.k === 'fire' && this.air && Math.abs(o.x + 14 - this.x) < 36 && Math.abs(o.z - this.z) < o.r + 12 && this.y - o.y < 80) this.vy += R.heat * d;
       if (o.done || Math.abs(o.x - this.x) > (o.w || 7) || Math.abs(o.z - this.z) > o.r + 5 || this.y - o.y > o.h) continue;
-      const push = this.z < o.z ? -1 : 1; if (o.k !== 'man' && this.ram <= 0 && this.safe > 0) continue; o.done = true; this.hit = o;
-      if (o.k === 'stream') { this.how = 'splash'; if (this.ram <= 0) this.vx *= R.splash; }   // the booster skims over the water
-      else if (o.k === 'man' || this.ram > 0) { this.how = 'break'; o.gone = true; this.vx *= this.ram > 0 ? .97 : .75; if (this.ram > 0) this.fuel = Math.max(0, this.fuel - R.ram); }   // snowmen always burst; with the booster everything does
-      else if (!o.jump && Math.abs(o.z - this.z) > (o.r + 5) * .72) { this.how = 'brush'; this.vx *= .8; this.vz = push * 150; o.done = false; this.safe = .4; }   // only touched it
-      else { this.how = 'fall'; this.crashes++; this.out = R.tumble; this.safe = R.tumble + R.safe; this.vx *= .35; this.vz = push * 90; this.vy = Math.max(this.vy, 0) + 110; this.y += 1; this.air = true; this.combo = 0; this.fuel = Math.max(this.fuel, .3); }
+      const push = this.z < o.z ? -1 : 1, off = Math.abs(o.z - this.z) / (o.r + 5); if (o.k !== 'fence' && this.ram <= 0 && this.safe > 0) continue; o.done = true; this.hit = o;
+      if (o.k === 'stream') { this.how = 'splash'; if (this.ram <= 0) { this.vx *= R.splash; this.woe = ['stream', this.n]; } }   // the booster skims over the water
+      else if (o.k === 'fence' || this.ram > 0) { this.how = 'break'; o.gone = true; this.vx *= this.ram > 0 ? .97 : .75; if (this.ram > 0) this.fuel = Math.max(0, this.fuel - R.ram); }   // a snow fence always breaks; with the booster everything does
+      else if (!o.jump && off > R.graze) { this.how = 'brush'; this.vx *= .86; this.vz = push * 150; o.done = false; this.safe = .4; }   // only touched it
+      else if (o.jump ? o.k === 'log' && this.y - o.y > o.h * .5 : off > R.clip) { this.how = 'clip'; this.reel = R.reel; this.safe = .9; this.vx *= .58; this.vz = push * 120; this.combo = 0; this.boosting = false; this.woe = [o.k, this.n]; }   // a shoulder or a ski caught it: you stagger, but stay up
+      else { this.how = 'fall'; this.woe = [o.k, this.n]; this.reel = 0; this.crashes++; this.out = R.tumble; this.safe = R.tumble + R.safe; this.vx *= .3; this.vz = push * 90; this.vy = Math.max(this.vy, 0) + 150; this.y += 1; this.air = true; this.combo = 0; this.fuel = Math.max(this.fuel, .3); }
     }
+    for (const o of this.items) { if (o.x > this.x) break; if (!o.passed && this.x - o.x < 30) { o.passed = 1; const by = Math.abs(o.z - this.z) - o.r - 5; if ((o.k === 'tree' || o.k === 'rock') && !o.done && by > 0 && by < 9 && !lies && this.safe <= 0) { this.shave = 1; this.fuel = Math.min(1, this.fuel + R.near); } } }
     const drop = (a, x) => { while (a.length && a[0].x < x) a.shift(); }; drop(this.items, this.x - 400); drop(this.sparks, this.x - 60); drop(this.ramps, this.x - 500); while (this.path.length > 2 && this.path[1][0] < this.x - 200) this.path.shift();
 
     const alt = this.y - g; if (this.n % 3 === 0 && alt > 12) this.sky.push({ n: this.n, x: this.x, y: this.y, z: this.z, alt, c: Math.min(4, this.combo) });   // flights paint the sky

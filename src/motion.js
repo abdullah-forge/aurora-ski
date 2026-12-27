@@ -4,7 +4,7 @@ const ss = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); retur
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], between = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.sqrt(dot(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const hash = (a, b, c = 0) => { let t = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c + 7, 1274126177); t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
-const PULL = 640;                                     // gravity, as in the rules
+const PULL = 1000;                                    // gravity for loose things, a little less than in the rules
 
 // --- springs. The first one starts softly, stops softly and never swings over its goal, the same at every frame rate; it follows a moving goal as closely as easing at this rate did
 function spring(o, k, goal, rate, dt) { const w = rate * 2, e = Math.exp(-w * dt), d = o[k] - goal, u = o.pace || (o.pace = {}), v = u[k] || 0, t = (v + w * d) * dt; u[k] = (v - w * t) * e; return o[k] = goal + (d + t) * e; }
