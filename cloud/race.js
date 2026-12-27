@@ -1,9 +1,9 @@
 // Races with friends: a room with a code, the same mountain and the same start for everybody, and the last one still skiing wins.
 // The build puts this file behind cloud.js, so it comes only when somebody asks for it and costs the game itself nothing. While a race is on it borrows a few functions of the game (borrow) and gives them back afterwards.
-// Nobody is in charge of the skiing: every device runs its own skier and tells the others eight times a second where it is. The mountain is never sent, only its seed. The database only passes messages on; database.rules.json says who may write what.
+// Nobody is in charge of the skiing: every device runs its own skier and tells the others eight times a second where it is. The danger is one for all (danger.js) and follows whoever is last. The mountain is never sent, only its seed. The database only passes messages on; database.rules.json says who may write what.
 // races/<code>: v the game's version, h the seat of the host, t when it was last used, p/<seat> who sits there {u, n}, go the start {r, seed, at, w}, s/<seat> where a skier is, o/<seat> caught {r, m, t}, win {r, i, b}. r counts the races of a room, so nothing has to be cleaned up between two.
 Cloud.race = (() => {
-  const { C, SDK, have, el, btn, fresh, dress, wood } = Cloud.kit, MAX = 6, LAG = .24, EVERY = 125, SILENT = 6000, AWAY = 5000;   // LAG: friends are drawn this many seconds late, so there is nearly always a next place to glide to; SILENT: ms without a word before somebody counts as gone
+  const { C, SDK, have, el, btn, fresh, dress, wood } = Cloud.kit, MAX = 6, LAG = .24, EVERY = 125, SILENT = 6000, AWAY = 5000;   // LAG: how a friend steers and jumps is shown this many seconds late, so there is nearly always a next message to glide to; how far a friend is, is carried on to now; SILENT: ms without a word before somebody counts as gone
   const SUITS = [['red', [.82, .05, .025], '#e5442f'], ['blue', [.02, .16, .8], '#3f7df0'], ['green', [.03, .42, .08], '#3fb34f'], ['orange', [1, .3, .01], '#ff9a2e'], ['violet', [.3, .05, .62], '#a66be8'], ['black', [.03, .03, .04], '#30343c']];
   let F = null, D, db, uid, skew = 0, linked = false, cutAt = 0, code = '', seat = -1, room = null, stop = null, gone, nick = '', seen = 0, box, shown = '', busy = false, game = null, result = null, hud = null, kept = null;
   const now = () => Date.now() + skew, at = p => D.ref(db, `races/${code}/${p}`), here = i => room?.p?.[i];
@@ -40,7 +40,7 @@ Cloud.race = (() => {
   const on1 = () => { const g = room?.go; return g && room.win?.r !== g.r && now() - g.at < 9e5 && [...g.w].some(i => here(i) && +i !== seat && performance.now() - (heardAt[i] || -1e9) < 8000); }, heardAt = {};   // a race is on without us
   function heard(v) {
     if (seat < 0) { room = v; return; } clearTimeout(gone); if (!v?.v) { gone = setTimeout(() => leave('The room is closed.'), 3000); return; }   // the database can say "nothing" for a moment while a seat is taken
-    const me = v.p?.[seat]; if (me && me.u !== uid) return leave('Somebody took your place while you had no internet.'); if (!me) return sit(); const old = room; room = v;
+    const me = v.p?.[seat]; if (me && me.u !== uid) return leave('Somebody took your place while you had no internet.'); if (!me) return sit(); const old = room; room = v; if (v.t !== old?.t) skew = Math.max(skew, v.t - Date.now());   // the server's clock: whatever it says is a little old when it arrives, so the highest answer is the best one
     for (let i = 0; i < MAX; i++) if (v.s?.[i] && v.s[i] !== old?.s?.[i]) heardAt[i] = performance.now();
     if (!here(v.h)) { const first = [...Array(MAX).keys()].find(here); if (first === seat) D.set(at('h'), seat).catch(() => {}); }   // the host left: the next one takes over
     if (game) { for (const r of game.list) { if (r.i !== seat && v.s?.[r.i] !== r.raw) take(r, v.s?.[r.i]); const o = v.o?.[r.i]; if (o?.r === game.r) { r.out = o; r.m = o.m; } } if (v.win?.r === game.r && !game.win) won(v.win.i); }
@@ -68,35 +68,45 @@ Cloud.race = (() => {
   }
   function suit(list, from, i) { if (i) for (let j = from + 8; j < list.length; j += 15) if (list[j] > .8 && list[j + 1] < .11 && list[j + 2] < .06) { const k = list[j] / .82; for (let q = 0; q < 3; q++) list[j + q] = SUITS[i][1][q] * k; } }   // jacket, skis and helmet: everything that is red on the first skier
   function begin(g) {
-    const who = [...g.w].map(Number); game = { r: g.r, seed: g.seed, at: g.at, win: null, eye: null, sent: 0, last: performance.now(), count: 9, over: 0, called: false, list: who.map((i, k) => ({ i, n: here(i)?.n || '?', side: (k - (who.length - 1) / 2) * 19, buf: [], base: null, seen: performance.now(), raw: '', m: 0, out: null, pose: null, loose: null, way: 0, push: 0, at: 0 })) }; result = null;
+    const who = [...g.w].map(Number); game = { r: g.r, seed: g.seed, at: g.at, t0: performance.now() + g.at - now(), win: null, eye: null, sent: 0, last: performance.now(), count: 9, over: 0, called: false, wall: new Danger(RULES), list: who.map((i, k) => ({ i, n: here(i)?.n || '?', side: (k - (who.length - 1) / 2) * 19, buf: [], base: null, seen: performance.now(), raw: '', m: 0, out: null, pose: null, loose: null, way: 0, push: 0, at: 0 })) }; result = null;
     if (box.open) box.close(); $('card').close(); signs(); borrow(); const low = save.low; save.low = 0; start(g.seed, false, 0); save.low = low;   // the same rules for everybody, also after short runs
-    lane = null; state = 'wait'; screen(); run.z = run.bend.at(run.x) + game.list.find(r => r.i === seat).side; run.y = run.ground(run.x, run.z); prev = { x: run.x, y: run.y, z: run.z }; for (const r of game.list) r.now = { x: run.x, z: run.bend.at(run.x) + r.side, h: 0, vx: 0, vy: 0, vz: 0, steer: 0, air: false, boosting: false, tuck: false, brake: false, out: 0, fuel: .5, gap: 700 };
+    run.step = ski; lane = null; state = 'wait'; screen(); run.z = run.bend.at(run.x) + game.list.find(r => r.i === seat).side; run.y = run.ground(run.x, run.z); prev = { x: run.x, y: run.y, z: run.z }; for (const r of game.list) r.now = { x: run.x, z: run.bend.at(run.x) + r.side, h: 0, vx: 0, vy: 0, vz: 0, steer: 0, air: false, boosting: false, tuck: false, brake: false, out: 0, fuel: .5, gap: 700 };
     cv.focus({ preventScroll: true }); wake(); guard();
   }
   const pack = () => { const r = run, f = clamp(acc / STEP, 0, 1), x = lerp(prev.x, r.x, f), z = lerp(prev.z, r.z, f); return [game.r, r.n, x * 10, z * 10, (lerp(prev.y, r.y, f) - r.ground(x, z)) * 10, r.vx, r.vz, r.vy, r.steer * 100, (r.air && r.flight > .03) | r.boosting << 1 | r.down << 2 | (r.tucked > 0) << 3, r.out * 100, r.x - r.snow, r.fuel * 100, last - game.t0].map(Math.round).join(); };
   function take(r, raw) {                                // the last number is the time on that device's own clock, not the steps it has skied: a device that stumbles skips steps
     r.raw = raw; const v = String(raw || '').split(',').map(Number); if (v.length !== 14 || v[0] !== game.r || !v.every(Number.isFinite)) return; const T = performance.now() / 1000, t = v[13] / 1000, old = r.buf.at(-1); if (old && t <= old.t) return;
     r.buf.push({ t, n: v[1], x: v[2] / 10, z: v[3] / 10, h: v[4] / 10, vx: v[5], vz: v[6], vy: v[7], steer: v[8] / 100, air: !!(v[9] & 1), boosting: !!(v[9] & 2), brake: !!(v[9] & 4), tuck: !!(v[9] & 8), out: v[10] / 100, gap: v[11], fuel: v[12] / 100 });
-    const late = T - t; r.base = r.base === null || late < r.base ? late : r.base + (late - r.base) * .02; r.seen = performance.now(); r.m = Math.max(0, Math.floor(v[2] / 100)); if (r.out?.gone) r.out = null;   // base: the quickest way a message has come so far; it creeps up when the way gets longer
+    const late = T - t; r.base = r.base === null || late < r.base ? late : r.base + (late - r.base) * .02; r.seen = performance.now(); if (r.out?.gone) r.out = null; const w = game.wall; w.x = Math.max(w.x, v[2] / 10 - v[11]);   // base: the quickest way a message has come so far; it creeps up when the way gets longer. Should our danger have fallen behind that friend's, it takes the same place
   }
-  function glide(r) {                                    // where a friend is now, between the last places heard of; when the next one is late, straight on for a moment
-    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b.length) return; const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
+  const clock1 = () => (last - game.t0) / 1000;          // seconds since the start, the same on every device
+  function glide(r) {                                    // where a friend is now. Sideways and up: between the last places heard of; when the next one is late, straight on for a moment. Down the mountain: carried on to this moment, or everybody would see the others behind and think to be first
+    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b.length) { if (state === 'play') r.now = { ...was, x: run.x, z: run.bend.at(run.x) + r.side, vx: run.vx }; return; } const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
     if (!c || p > c.t) { const q = c || a, e = clamp(p - q.t, 0, .4); r.now = { ...q, x: q.x + q.vx * e, z: q.z + q.vz * e, out: Math.max(0, q.out - e) }; }
     else {
       const d = c.t - a.t, k = clamp((p - a.t) / d, 0, 1), k2 = k * k, k3 = k2 * k, along = (s, v) => a[s] * (2 * k3 - 3 * k2 + 1) + a[v] * d * (k3 - 2 * k2 + k) + c[s] * (3 * k2 - 2 * k3) + c[v] * d * (k3 - k2), mix = s => lerp(a[s], c[s], k);
       r.now = { ...a, x: along('x', 'vx'), z: along('z', 'vz'), h: mix('h'), vx: mix('vx'), vz: mix('vz'), vy: mix('vy'), steer: mix('steer'), gap: mix('gap'), fuel: mix('fuel'), out: a.out > 0 ? Math.max(.01, a.out - k * d) : 0 };
     }
-    const q = r.now, ex = was.x + was.vx * dt - q.x, ez = was.z + was.vz * dt - q.z; if (Math.abs(ex) + Math.abs(ez) < 200) { const k = Math.exp(-dt * 12); q.x += ex * k; q.z += ez * k; }   // a guess that was wrong is put right within a moment, not at once
+    const q = r.now, n = b.at(-1), o = b.at(-2) || n, age = clamp(clock1() - n.t, -.2, 1), gain = o === n ? 0 : clamp((n.vx - o.vx) / (n.t - o.t), -150, 340), u = q.z - run.bend.at(q.x); q.x = n.x + n.vx * age + gain * age * age / 2; q.v = n.vx + gain * age;
+    const ex = was.x + (was.v || q.v) * dt - q.x; if (Math.abs(ex) < 300) q.x = Math.max(q.x + ex * Math.exp(-dt * 7), was.x + 20 * dt); q.z = run.bend.at(q.x) + u; const ez = was.z + was.vz * dt - q.z; if (Math.abs(ez) < 200) q.z += ez * Math.exp(-dt * 12);   // a guess that was wrong is put right within a moment, not at once, and never backwards
+    if (!r.out) r.m = Math.max(0, Math.floor(q.x / 10));
+  }
+  function hunt() {                                      // the danger for all goes on by one step, after whoever is last
+    const w = game.wall; let x = 1e9, lies = false; for (const r of game.list) if (!r.out) { const p = r.i === seat ? run : r.now; if (p.x < x) { x = p.x; lies = p.out > 0; } } if (x < 1e9) w.step(STEP, x, lies, run.leg(x)); else w.t += STEP;
+  }
+  function ski() {                                       // our own step in a race: the game's, but with the danger for all, and crystals that give more to whoever is behind
+    const w = game.wall; run.snow = run.x - run.R.gapMax; Run.prototype.step.call(run); do hunt(); while (w.t < clock1() - .1); run.snow = w.x; if (run.x <= w.x) run.dead = true;
+    if (run.got && !run.rich) run.fuel = Math.min(1, run.fuel + run.got * run.R.spark * Danger.more(Math.max(...game.list.filter(r => !r.out && r.i !== seat).map(r => r.now.x)) - run.x));
   }
   function tick() {                                      // once per frame
     const g = game, T = performance.now(), left = (g.at - now()) / 1000, me = g.list.find(r => r.i === seat);
-    if (state === 'wait') { const k = Math.ceil(left); if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = last; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
+    if (state === 'wait') { const k = Math.ceil(left); if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = T + left * 1000; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
     if (state === 'play') {
       me.m = run.score; if (T - g.last > AWAY || !linked && T - cutAt > SILENT) { g.away = true; caught(); }   // a race cannot be paused: who looks away for five seconds, or has no internet for six, is out
       else if (linked && T - g.sent > EVERY) { g.sent = T; D.set(at('s/' + seat), pack()).catch(() => {}); }
     } g.last = T;
     for (const r of g.list) if (r !== me) { glide(r); if (!r.out && left < -SILENT / 1000 && T - r.seen > SILENT) r.out = { m: r.m, t: now(), gone: true }; }
-    if (state === 'watch') { if (!g.eye || g.eye.out && !g.win) { const L = g.list.filter(r => !r.out && r !== me).sort((a, b) => b.m - a.m); if (L[0]) watch(L[0]); } if (g.eye) look(); }
+    if (state === 'watch') { while (g.wall.t < clock1()) hunt(); if (!g.eye || g.eye.out && !g.win) { const L = g.list.filter(r => !r.out && r !== me).sort((a, b) => b.m - a.m); if (L[0]) watch(L[0]); } if (g.eye) look(); }
     const up = g.list.filter(r => !r.out); if (g.win || left > 0 || up.length > 1) g.over = 0; else {   // one is left, or nobody: the first of us who is still here says so, the others only when that one stays silent
       g.over ||= T; const first = g.list.find(r => here(r.i) && !r.out?.gone); if (!g.called && T - g.over > (first === me ? 500 : 3000 + seat * 300)) { g.called = true; const w = up[0] || order()[0]; D.set(at('win'), { r: g.r, i: w.i, b: seat }).catch(() => { g.called = false; }); }
     }
@@ -112,7 +122,7 @@ Cloud.race = (() => {
   }
   const clear = q => { for (const [k, far] of [['items', 400], ['sparks', 60], ['ramps', 500]]) while (q[k].length && q[k][0].x < q.x - far) q[k].shift(); };
   function look() {
-    const p = game.eye.now, q = run; q.x = p.x; q.grow(); clear(q); Object.assign(q, { z: p.z, y: q.ground(p.x, p.z) + Math.max(0, p.h), vx: p.vx, vy: p.vy, vz: p.vz, air: p.air, flight: p.air ? 1 : 0, steer: p.steer, boosting: p.boosting, ram: p.boosting ? 1 : 0, down: p.brake, tucked: p.tuck ? 1 : 0, out: p.out, fuel: p.fuel, snow: p.x - p.gap, n: p.n || 0, at: q.leg(p.x) });
+    const p = game.eye.now, q = run; q.x = p.x; q.grow(); clear(q); Object.assign(q, { z: p.z, y: q.ground(p.x, p.z) + Math.max(0, p.h), vx: p.vx, vy: p.vy, vz: p.vz, air: p.air, flight: p.air ? 1 : 0, steer: p.steer, boosting: p.boosting, ram: p.boosting ? 1 : 0, down: p.brake, tucked: p.tuck ? 1 : 0, out: p.out, fuel: p.fuel, snow: game.wall.x, n: p.n || 0, at: q.leg(p.x) });
     prev = { x: q.x, y: q.y, z: q.z }; mark(q.x, q.z, !q.air, q.boosting ? 1 : 0);
   }
   function won(i) { const g = game, w = g.win = g.list.find(r => r.i === i) || g.list[0]; big(w.i === seat ? 'You win' : w.n + ' wins', 3200); for (const k of [0, 2, 4, 7, 9]) setTimeout(bell, k * 90, k); setTimeout(() => { if (game === g) home(); }, 3200); }
@@ -124,7 +134,7 @@ Cloud.race = (() => {
   // --- what you see in a race: names over the skiers, who is where, and big words in the middle
   const CSS = `.crew{position:fixed;inset:0;z-index:2;pointer-events:none;font-weight:600;text-shadow:0 1px 4px #050d24,0 0 2px #050d24}
 .crew ul{list-style:none;margin:0;padding:0;position:absolute;right:max(14px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 54px);width:min(170px,100vw - 206px);font-size:14px;line-height:22px}
-.crew li{display:flex;gap:7px;align-items:center}.crew li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}.crew li b{font-variant-numeric:tabular-nums}.crew li.out{opacity:.6}.crew li.out span{text-decoration:line-through}
+.crew li{display:flex;gap:7px;align-items:center}.crew li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}.crew li b{font-variant-numeric:tabular-nums}.crew li.next b{color:#ffa593}.crew li.next b::before{content:'last '}.crew li.out{opacity:.6}.crew li.out span{text-decoration:line-through}
 .crew i,.club li i.suit{flex:none;width:12px;height:12px;border-radius:2px;border:1px solid #fff9}.club li i.suit{width:20px;height:20px;margin:0 6px;border-color:#0006}
 .crew .big{position:absolute;left:12px;right:12px;top:30%;text-align:center;font-weight:800;font-size:clamp(40px,13vmin,120px);line-height:1.05;letter-spacing:-.02em;unicode-bidi:plaintext}.crew .big.n{font-size:clamp(110px,34vmin,300px)}
 .crew .low{position:absolute;left:12px;right:12px;bottom:max(24px,env(safe-area-inset-bottom) + 12px);text-align:center;font-size:18px}
@@ -143,8 +153,8 @@ Cloud.race = (() => {
   }
   let quiet = 0; function big(t, ms) { const e = hud.children[1], n = e.cloneNode(); n.textContent = t; n.className = 'big' + (typeof t === 'number' || t === 'Go' ? ' n' : ''); e.replaceWith(n); clearTimeout(quiet); quiet = setTimeout(() => { n.textContent = ''; }, ms); }
   function lines() {
-    const g = game, L = [...g.list].sort((a, b) => !!a.out - !!b.out || b.m - a.m); L.forEach(r => { r.row.className = r.out ? 'out' : ''; r.row.lastChild.textContent = m(r.m); }); if (L.some((r, i) => hud.firstChild.children[i] !== r.row)) hud.firstChild.replaceChildren(...L.map(r => r.row));
-    const more = g.list.filter(r => !r.out && r.i !== seat).length > 1; hud.children[2].className = state === 'wait' ? 'low up' : 'low'; hud.children[2].textContent = state === 'watch' && g.eye ? `You are out. Watching ${g.eye.n}` + (more ? touch ? '. Tap: next one' : '. Space: next one' : '') : state === 'wait' ? 'The last one still skiing wins' : !linked ? 'No internet' : '';
+    const g = game, L = [...g.list].sort((a, b) => !!a.out - !!b.out || b.m - a.m); const up = L.filter(r => !r.out); L.forEach(r => { r.row.className = r.out ? 'out' : up[1] && r === up.at(-1) && state !== 'wait' ? 'next' : ''; r.row.lastChild.textContent = m(r.m); }); if (L.some((r, i) => hud.firstChild.children[i] !== r.row)) hud.firstChild.replaceChildren(...L.map(r => r.row));
+    const more = g.list.filter(r => !r.out && r.i !== seat).length > 1; hud.children[2].className = state === 'wait' ? 'low up' : 'low'; hud.children[2].textContent = state === 'watch' && g.eye ? `You are out. Watching ${g.eye.n}` + (more ? touch ? '. Tap: next one' : '. Space: next one' : '') : state === 'wait' ? 'The danger hunts whoever is last' : !linked ? 'No internet' : '';
   }
   function tags(s) {
     const V = G.VP, W = cv.clientWidth, H = cv.clientHeight, put = []; for (const r of game.list) {
@@ -168,7 +178,7 @@ Cloud.race = (() => {
   }
   function upper() {
     const row = (i, n, small, end, cls = '') => { const l = el('li', { className: cls }, i, el('span', {}, n, small ? el('small', { textContent: small }) : null), el('b', { textContent: end })); return l; }, chip = i => el('i', { className: 'suit', title: SUITS[i][0], style: 'background:' + SUITS[i][2] });
-    if (!code) return ['The same mountain for all', 'Who is caught watches the rest', 'The last one still skiing wins'].map((t, i) => row(el('i', { textContent: i + 1 }), t, '', ''));
+    if (!code) return ['The danger hunts whoever is last', 'Who is behind gets more energy', 'The last one still skiing wins'].map((t, i) => row(el('i', { textContent: i + 1 }), t, '', ''));
     if (result) return result.map((r, k) => row(el('i', { textContent: k + 1 }), r.i === seat ? r.n + ' (you)' : r.n, r.gone ? 'left the race' : k ? '' : 'the last one skiing', m(r.m), k < 3 ? 'm' : ''));
     return [...Array(MAX).keys()].filter(here).map(i => row(chip(i), i === seat ? here(i).n + ' (you)' : here(i).n, i === room.h ? 'starts the race' : '', ''));
   }
@@ -187,5 +197,5 @@ Cloud.race = (() => {
   }
   return Object.assign(async () => {
     const h = location.hash.slice(1).toUpperCase(); if (await fresh()) return; if (/^[A-Z2-9]{5}$/.test(h)) { wish = h; history.replaceState(null, '', location.pathname + location.search); } nick ||= save.nick || Cloud.kit.name() || ''; open(); connect().catch(e => tell1(oops(e)));
-  }, { list: () => game?.list.map(r => r.now) || [], seats: () => [...Array(MAX).keys()].filter(here).join('') });   // these two are for tools/race-check.js
+  }, { list: () => game?.list.map(r => r.now) || [], wall: () => game?.wall, time: () => game && clock1(), seats: () => [...Array(MAX).keys()].filter(here).join('') });   // these are for tools/race-check.js
 })();

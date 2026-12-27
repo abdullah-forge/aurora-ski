@@ -53,7 +53,7 @@ To publish, put the whole `dist` folder on any static host.
 
 On the address above, **Race friends** opens a room for two to six. One makes the room and sends its code or link; the others write the code, or open the link, and need no account. The host starts, everybody hears the same 3, 2, 1, and all ski the same mountain at the same moment. You see your friends on the snow with their names, and you go through each other.
 
-A fall costs you time, as always. Whoever the avalanche (or what the season sends) catches is out and watches the others. The last one still skiing wins.
+There is one avalanche for all (or whatever the season sends), and it hunts whoever is last: the list at the top right says who that is. So being ahead is being safe. Whoever is behind gets more energy from every crystal, up to three times as much, and can come back with the booster. A fall costs you time, as always. Who is caught is out and watches the others. The last one still skiing wins.
 
 A race needs internet all the time and cannot be paused: five seconds away from the game, or six without internet, and you are out. Everybody needs the same version of the game; the room says so when it differs.
 
@@ -70,6 +70,7 @@ Needs only Node. Nothing to install.
     node tools/sim.js       # how long different players last
     node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
     node tools/rules-check.js # what the database of the leaderboard and the races allows (needs Java and Firebase's database emulator)
+    node tools/race-sim.js  # hundreds of races without a browser: how long they last, who is caught first, how often the lead changes
     node tools/race-check.js  # a race between three and six players with a mobile connection (the same)
     node tools/cloud-check.js # leaderboard and sign-in as two devices (the same, and Chrome); add "title" or "board" for one half
     node tools/icons.js     # after changing src/app/icon.svg (needs Python with Pillow)
