@@ -92,7 +92,7 @@ void main(){
   o=vec4(pow(clamp(c,0.,1.),vec3(M==0||M==3?1.:.95))*a,a);
 }`;
   let made = '', sheets = {};
-  async function paintWood() {                          // once for each season and width, kept as pictures the page can use. The code is made ready away from the game and drawn a strip at a time, so the game behind the board never stops; until then the board is plain
+  async function paintWood(box) {                          // once for each season and width, kept as pictures the page can use. The code is made ready away from the game and drawn a strip at a time, so the game behind the board never stops; until then the board is plain
     const S = season(mount.leg(run.x)), W = box.querySelector('ol').offsetWidth, B = box.offsetWidth, key = [S, W, B].join(); if (key === made || !W) return; made = key;
     const c = document.createElement('canvas'), g = c.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true }); if (!g) return;
     const D = Math.min(2, Math.max(1.5, devicePixelRatio)), fast = g.getExtension('KHR_parallel_shader_compile'), next = () => new Promise(requestAnimationFrame), root = document.documentElement.style, show = (name, b) => { const old = sheets[name]; root.setProperty('--' + name, `url(${sheets[name] = URL.createObjectURL(b)})`); if (old) setTimeout(() => URL.revokeObjectURL(old), 1000); }; if (S) root.setProperty('--snow', 'none');
@@ -108,44 +108,44 @@ void main(){
   }
 
   // --- the window: a race board that hangs on two chains, with a plank for each skier. Your part below it is a start number of cloth
-  const CSS = `#club{-webkit-user-select:none;user-select:none;overflow:visible;width:min(480px,calc(100vw - 20px));max-width:none;max-height:none;padding:0;border:0;background:none;color:#fff6e4;font:16px/1.45 system-ui,"Segoe UI",sans-serif;text-align:left;margin:auto;top:26px;transform-origin:50% -50vh}
-#club .in{display:flex;flex-direction:column;max-height:calc(100dvh - 58px);overflow:auto;overscroll-behavior:contain;padding:9px;border-radius:5px;background:var(--back,none) 0 -46px/100% 368px,#4a2b17;background-color:#53301a;background-blend-mode:multiply;box-shadow:inset 0 2px 1px #ffd9a040,inset 0 -3px 3px #0009,inset 2px 0 2px #ffd9a026,inset -2px 0 2px #0007,0 2px 3px #000a,0 26px 50px #000b;scrollbar-width:thin;scrollbar-color:#c79a62 #0000}
-#club .in>*{flex:none}#club .in>ol{flex:0 1 auto}
-#club::backdrop{background:#050d24a6}
-#club .hang{position:absolute;bottom:calc(100% - 8px);left:32px;right:32px;height:60vh;background:var(--chain,none) 0 100%/14px 30px repeat-y,var(--chain,none) 100% 100%/14px 30px repeat-y;pointer-events:none}
-#club[open]{animation:swing 1.7s cubic-bezier(.3,0,.5,1)}
+  const CSS = `.club{-webkit-user-select:none;user-select:none;overflow:visible;width:min(480px,calc(100vw - 20px));max-width:none;max-height:none;padding:0;border:0;background:none;color:#fff6e4;font:16px/1.45 system-ui,"Segoe UI",sans-serif;text-align:left;margin:auto;top:26px;transform-origin:50% -50vh}
+.club .in{display:flex;flex-direction:column;max-height:calc(100dvh - 58px);overflow:auto;overscroll-behavior:contain;padding:9px;border-radius:5px;background:var(--back,none) 0 -46px/100% 368px,#4a2b17;background-color:#53301a;background-blend-mode:multiply;box-shadow:inset 0 2px 1px #ffd9a040,inset 0 -3px 3px #0009,inset 2px 0 2px #ffd9a026,inset -2px 0 2px #0007,0 2px 3px #000a,0 26px 50px #000b;scrollbar-width:thin;scrollbar-color:#c79a62 #0000}
+.club .in>*{flex:none}.club .in>ol{flex:0 1 auto}
+.club::backdrop{background:#050d24a6}
+.club .hang{position:absolute;bottom:calc(100% - 8px);left:32px;right:32px;height:60vh;background:var(--chain,none) 0 100%/14px 30px repeat-y,var(--chain,none) 100% 100%/14px 30px repeat-y;pointer-events:none}
+.club[open]{animation:swing 1.7s cubic-bezier(.3,0,.5,1)}
 @keyframes swing{0%{transform:rotate(2.6deg);opacity:0}12%{opacity:1}26%{transform:rotate(-1.5deg)}48%{transform:rotate(.8deg)}68%{transform:rotate(-.4deg)}86%{transform:rotate(.15deg)}to{transform:none}}
-#club:before{content:'';position:absolute;z-index:2;left:-3px;right:-3px;top:-34px;height:44px;background:var(--snow,none) 0 0/100% 100%;pointer-events:none}
-#club:after{content:'';position:absolute;z-index:2;left:-9px;top:-30px;transform:scaleX(-1);width:58px;height:58px;background:var(--trim) 50%/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
-#club .bar{display:flex;align-items:center;gap:10px;height:60px;padding:0 10px 0 22px;border-radius:3px;background:var(--back,none) 0 -120px/100% 480px,#a2673c;background-blend-mode:multiply;box-shadow:0 2px 3px #000a}
-#club h2{font-size:clamp(25px,7vw,32px);font-weight:800;letter-spacing:-.01em;line-height:1;margin:0;flex:1;color:#fff1d6;text-shadow:0 -1px 1px #1c0d05,0 -2px 1px #1c0d0599,0 1px 0 #ffffff38}
-#club p{margin:0 0 12px}
-#club button{border:0;border-radius:4px;padding:0 16px;color:#24130a;font-weight:650;background:var(--wood,none) -34px -185px/520px 368px,#c79a62;box-shadow:inset 0 1px #fff0d273,inset 0 -2px 2px #0006,0 2px 3px #0009;text-shadow:0 1px #ffe7c266;transition:transform .16s ease-out}
-#club button::before,#club button::after{content:none}#club button:disabled{opacity:.55}
-@media(hover:hover){#club button:hover{transform:translateY(-1px)}}#club button:active{transform:translateY(1px);box-shadow:inset 0 2px 3px #0008}
-#club .tabs{display:flex;gap:8px;margin:9px 0}#club .tabs button{flex:1;padding:0 8px;background-color:#c79a62}#club .tabs button+button{background-position:-190px -277px}
-#club .tabs button[aria-pressed=true]{color:#fff6e4;text-shadow:0 1px 1px #0009;background-color:#2b62ad;background-blend-mode:multiply;box-shadow:inset 0 1px #ffffff59,inset 0 -2px 2px #0006,0 2px 3px #0009}
-#club ol{flex:0 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#e0b880 #0000;list-style:none;margin:0;padding:0;min-height:138px;perspective:700px;background:var(--wood,none) 0 0/100% 368px local,#c79a62;border-radius:3px}
-#club li{display:flex;align-items:center;gap:12px;height:46px;padding:0 22px;color:#24130a;font-size:18px;font-weight:650;text-shadow:0 1px #ffe7c280;background:var(--wood,none) 0 calc(var(--n,0)*-46px)/100% 368px,#c79a62;transform-origin:50% 0}
-#club .turn li{animation:plank .5s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--n,0)*34ms)}
+.club:before{content:'';position:absolute;z-index:2;left:-3px;right:-3px;top:-34px;height:44px;background:var(--snow,none) 0 0/100% 100%;pointer-events:none}
+.club:after{content:'';position:absolute;z-index:2;left:-9px;top:-30px;transform:scaleX(-1);width:58px;height:58px;background:var(--trim) 50%/contain no-repeat;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
+.club .bar{display:flex;align-items:center;gap:10px;height:60px;padding:0 10px 0 22px;border-radius:3px;background:var(--back,none) 0 -120px/100% 480px,#a2673c;background-blend-mode:multiply;box-shadow:0 2px 3px #000a}
+.club h2{font-size:clamp(25px,7vw,32px);font-weight:800;letter-spacing:-.01em;line-height:1;margin:0;flex:1;color:#fff1d6;text-shadow:0 -1px 1px #1c0d05,0 -2px 1px #1c0d0599,0 1px 0 #ffffff38}
+.club p{margin:0 0 12px}
+.club button{border:0;border-radius:4px;padding:0 16px;color:#24130a;font-weight:650;background:var(--wood,none) -34px -185px/520px 368px,#c79a62;box-shadow:inset 0 1px #fff0d273,inset 0 -2px 2px #0006,0 2px 3px #0009;text-shadow:0 1px #ffe7c266;transition:transform .16s ease-out}
+.club button::before,.club button::after{content:none}.club button:disabled{opacity:.55}
+@media(hover:hover){.club button:hover{transform:translateY(-1px)}}.club button:active{transform:translateY(1px);box-shadow:inset 0 2px 3px #0008}
+.club .tabs{display:flex;gap:8px;margin:9px 0}.club .tabs button{flex:1;padding:0 8px;background-color:#c79a62}.club .tabs button+button{background-position:-190px -277px}
+.club .tabs button[aria-pressed=true]{color:#fff6e4;text-shadow:0 1px 1px #0009;background-color:#2b62ad;background-blend-mode:multiply;box-shadow:inset 0 1px #ffffff59,inset 0 -2px 2px #0006,0 2px 3px #0009}
+.club ol{flex:0 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#e0b880 #0000;list-style:none;margin:0;padding:0;min-height:138px;perspective:700px;background:var(--wood,none) 0 0/100% 368px local,#c79a62;border-radius:3px}
+.club li{display:flex;align-items:center;gap:12px;height:46px;padding:0 22px;color:#24130a;font-size:18px;font-weight:650;text-shadow:0 1px #ffe7c280;background:var(--wood,none) 0 calc(var(--n,0)*-46px)/100% 368px,#c79a62;transform-origin:50% 0}
+.club .turn li{animation:plank .5s cubic-bezier(.2,.9,.3,1.15) both;animation-delay:calc(var(--n,0)*34ms)}
 @keyframes plank{from{transform:rotateX(-96deg);filter:brightness(.4)}}
-#club li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}#club li b{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
-#club li i{flex:none;font-style:normal;width:32px;text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
-#club li.m{height:46px;font-size:20px}#club li.m i{height:40px;width:40px;margin:0 -4px;line-height:39px;font-size:19px;font-weight:800;color:#3a2206;text-shadow:0 1px #ffffff8c;background:var(--medal,none) calc(var(--n)*-40px) 0/120px 40px;border-radius:50%;filter:drop-shadow(0 2px 2px #0009)}
-#club li small{display:block;font-size:13px;font-weight:550;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
-#club li.me{position:sticky;top:0;bottom:0;z-index:1;color:#fff6e4;text-shadow:0 1px 1px #000b;background-color:#d13a2a;background-blend-mode:multiply;line-height:1.2}
-#club .who{position:relative;margin:12px 5px 4px;padding:20px 20px 16px;color:#1d1a16;background:var(--cloth,none) 0 0/100% 100%,#f1ede2;filter:drop-shadow(0 3px 3px #0009)}
-#club .who:before,#club .who:after{content:'';position:absolute;top:-9px;width:30px;height:30px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke-linecap='round'><path d='M4 15.6H25a3 3 0 1 0-2.600-4.500L20 13L5 10.500' stroke='%23000' stroke-opacity='.35' stroke-width='2.200'/><path d='M4 14.200H25a3 3 0 1 0-2.600-4.500L20 11.600L5 9.200' stroke='%23767b83' stroke-width='2.200'/><path d='M4 13.700H25a2.600 2.600 0 1 0-2.200-3.900' stroke='%23eef1f5' stroke-width='.8'/><path d='M5.500 8.200Q1 8.500 1.600 12T5 16' stroke='%23b9bec6' stroke-width='3.400'/></svg>") 50%/contain no-repeat}
-#club .who:before{left:14px;transform:rotate(-8deg)}#club .who:after{right:14px;transform:scaleX(-1) rotate(-5deg)}
-#club .who button{background:#1f2c46;color:#fff;text-shadow:none;border-radius:8px;box-shadow:0 1px 2px #0007;font-weight:600}
-#club .btns{display:flex;flex-wrap:wrap;gap:8px}#club .btns button{flex:1 1 auto}#club .who .g{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #747775,0 1px 2px #0005}#club .g svg{width:20px;height:20px;stroke:none}
-#club label{display:block;font-size:15px;font-weight:600;margin:0 0 10px}#club input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:1px solid #5a5348;border-radius:6px;background:#fffefa;color:#16130f;font:inherit;font-weight:400;font-size:16px;box-shadow:inset 0 1px 3px #0003;-webkit-user-select:text;user-select:text}#club input:focus-visible{outline:3px solid #2b62ad;outline-offset:1px}#club .who button:focus-visible{outline-color:#2b62ad}
-#club .name{display:block;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
-#club .small{font-size:14px;color:#4b453b;margin:12px 0 0}#club a{color:#1d4f94}#club [role=status]{min-height:1.45em;margin:8px 10px 2px;color:#ffe2a6;font-weight:600;text-shadow:0 1px 2px #000}#club .who .plain{background:none;color:#1d1a16;box-shadow:none;text-decoration:underline;text-underline-offset:4px}
-@media(max-width:350px){#club .tabs button{font-size:14px;padding:0 2px}}@media(max-width:420px){#club li{gap:8px;padding:0 20px;font-size:16.5px}#club li.m{font-size:18px}}
-@media(max-height:620px){#club{top:14px}#club .in{max-height:calc(100dvh - 34px)}#club .bar{height:50px}#club .tabs{margin:7px 0}#club .who{padding:15px 14px 11px}#club .who button{padding:0 9px}#club p,#club label{margin-bottom:8px}}
-@media(min-width:600px){#club{width:min(880px,calc(100vw - 40px))}#club .in{display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);column-gap:12px}#club .bar{grid-column:1/3}#club .side{grid-area:2/2/4/3}#club ol{min-height:184px}#club .who{margin-top:12px}#club .hang{left:60px;right:60px}}
-@media(prefers-reduced-motion:reduce){#club[open],#club[open]::backdrop,#club .turn li{animation:none}}`;
+.club li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}.club li b{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
+.club li i{flex:none;font-style:normal;width:32px;text-align:center;font-weight:750;font-variant-numeric:tabular-nums}
+.club li.m{height:46px;font-size:20px}.club li.m i{height:40px;width:40px;margin:0 -4px;line-height:39px;font-size:19px;font-weight:800;color:#3a2206;text-shadow:0 1px #ffffff8c;background:var(--medal,none) calc(var(--n)*-40px) 0/120px 40px;border-radius:50%;filter:drop-shadow(0 2px 2px #0009)}
+.club li small{display:block;font-size:13px;font-weight:550;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+.club li.me{position:sticky;top:0;bottom:0;z-index:1;color:#fff6e4;text-shadow:0 1px 1px #000b;background-color:#d13a2a;background-blend-mode:multiply;line-height:1.2}
+.club .who{position:relative;margin:12px 5px 4px;padding:20px 20px 16px;color:#1d1a16;background:var(--cloth,none) 0 0/100% 100%,#f1ede2;filter:drop-shadow(0 3px 3px #0009)}
+.club .who:before,.club .who:after{content:'';position:absolute;top:-9px;width:30px;height:30px;background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30' fill='none' stroke-linecap='round'><path d='M4 15.6H25a3 3 0 1 0-2.600-4.500L20 13L5 10.500' stroke='%23000' stroke-opacity='.35' stroke-width='2.200'/><path d='M4 14.200H25a3 3 0 1 0-2.600-4.500L20 11.600L5 9.200' stroke='%23767b83' stroke-width='2.200'/><path d='M4 13.700H25a2.600 2.600 0 1 0-2.200-3.900' stroke='%23eef1f5' stroke-width='.8'/><path d='M5.500 8.200Q1 8.500 1.600 12T5 16' stroke='%23b9bec6' stroke-width='3.400'/></svg>") 50%/contain no-repeat}
+.club .who:before{left:14px;transform:rotate(-8deg)}.club .who:after{right:14px;transform:scaleX(-1) rotate(-5deg)}
+.club .who button{background:#1f2c46;color:#fff;text-shadow:none;border-radius:8px;box-shadow:0 1px 2px #0007;font-weight:600}
+.club .btns{display:flex;flex-wrap:wrap;gap:8px}.club .btns button{flex:1 1 auto}.club .who .g{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f1f1f;box-shadow:inset 0 0 0 1px #747775,0 1px 2px #0005}.club .g svg{width:20px;height:20px;stroke:none}
+.club label{display:block;font-size:15px;font-weight:600;margin:0 0 10px}.club input{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:1px solid #5a5348;border-radius:6px;background:#fffefa;color:#16130f;font:inherit;font-weight:400;font-size:16px;box-shadow:inset 0 1px 3px #0003;-webkit-user-select:text;user-select:text}.club input:focus-visible{outline:3px solid #2b62ad;outline-offset:1px}.club .who button:focus-visible{outline-color:#2b62ad}
+.club .name{display:block;font-size:30px;font-weight:800;line-height:1.15;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.club .small{font-size:14px;color:#4b453b;margin:12px 0 0}.club a{color:#1d4f94}.club [role=status]{min-height:1.45em;margin:8px 10px 2px;color:#ffe2a6;font-weight:600;text-shadow:0 1px 2px #000}.club .who .plain{background:none;color:#1d1a16;box-shadow:none;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:350px){.club .tabs button{font-size:14px;padding:0 2px}}@media(max-width:420px){.club li{gap:8px;padding:0 20px;font-size:16.5px}.club li.m{font-size:18px}}
+@media(max-height:620px){.club{top:14px}.club .in{max-height:calc(100dvh - 34px)}.club .bar{height:50px}.club .tabs{margin:7px 0}.club .who{padding:15px 14px 11px}.club .who button{padding:0 9px}.club p,.club label{margin-bottom:8px}}
+@media(min-width:600px){.club{width:min(880px,calc(100vw - 40px))}.club .in{display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1.35fr) minmax(0,1fr);column-gap:12px}.club .bar{grid-column:1/3}.club .side{grid-area:2/2/4/3}.club ol{min-height:184px}.club .who{margin-top:12px}.club .hang{left:60px;right:60px}}
+@media(prefers-reduced-motion:reduce){.club[open],.club[open]::backdrop,.club .turn li{animation:none}}`;
   const act = job => async e => { e?.preventDefault?.(); if (busy) return; busy = true; tellMe('One moment'); lock(); let say = ''; try { say = await job(e) || ''; } catch (x) { say = why(x); } busy = false; paint(true); tellMe(say); };
   const lock = () => { for (const b of box.querySelectorAll('.who button')) b.disabled = busy; };
   const hush = () => tellMe(win && !view && !me ? 'Finish in the Google window. If you cannot see it, press Sign in with Google again.' : '');
@@ -197,14 +197,15 @@ void main(){
   function paint(move) {                                // the form is drawn again only when something changed, or half-written text would be lost
     if (!box?.open) return; const now = [view, me?.uid, name].join(), half = box.querySelector('.who'); for (const b of box.querySelectorAll('.tabs button')) b.setAttribute('aria-pressed', b.value === tab); if (now !== shown) { shown = now; half.replaceChildren(...who()); if (move) half.querySelector('input,button')?.focus(); } lock(); rows();
   }
+  let dressed = false; const dress = () => { if (!dressed) document.head.append(el('style', { textContent: CSS })); dressed = true; };
   function open() {
     if (!box) {
-      document.head.append(el('style', { textContent: CSS })); const pick = (value, textContent) => el('button', { type: 'button', value, textContent, onclick: () => { tab = value; box.querySelector('ol').replaceChildren(); paint(); } });
-      box = el('dialog', { id: 'club' }, el('div', { className: 'in' }, el('div', { className: 'bar' }, el('h2', { id: 'clubT', textContent: 'Leaderboard' }), btn('Close', () => box.close())), el('div', { className: 'tabs' }, pick('day', "Today's mountain"), pick('best', 'Best ever')), el('ol'), el('div', { className: 'side' }, el('div', { className: 'who' }), el('p')))); box.prepend(el('div', { className: 'hang' })); let late; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (box.open) paintWood().catch(() => {}); }, 300); });
+      dress(); const pick = (value, textContent) => el('button', { type: 'button', value, textContent, onclick: () => { tab = value; box.querySelector('ol').replaceChildren(); paint(); } });
+      box = el('dialog', { id: 'club', className: 'club' }, el('div', { className: 'in' }, el('div', { className: 'bar' }, el('h2', { id: 'clubT', textContent: 'Leaderboard' }), btn('Close', () => box.close())), el('div', { className: 'tabs' }, pick('day', "Today's mountain"), pick('best', 'Best ever')), el('ol'), el('div', { className: 'side' }, el('div', { className: 'who' }), el('p')))); box.prepend(el('div', { className: 'hang' })); let late; addEventListener('resize', () => { clearTimeout(late); late = setTimeout(() => { if (box.open) paintWood(box).catch(() => {}); }, 300); });
       box.setAttribute('aria-labelledby', 'clubT'); box.querySelector('p:last-child').setAttribute('role', 'status'); box.onclose = () => { view = ''; cv.focus(); if (state !== 'play') screen(); }; box.onclick = e => { if (e.target === box) box.close(); }; document.body.append(box);
     }
-    shown = ' '; box.showModal(); paint(); hush(); paintWood().catch(() => {});
+    shown = ' '; box.showModal(); paint(); hush(); paintWood(box).catch(() => {});
     ready().then(async () => { if (me && !name) { const mine = await db('users/' + me.uid); name = mine?.n || ''; } if (me && name) await sync(); }).catch(e => { const t = why(e); if (!busy && t !== WORDS['network-request-failed']) tellMe(t); }).then(() => { if (!busy) paint(); });   // the sign-in code comes now, because a browser opens Google's window only right after a press
   }
-  return { open: async () => { if (!await fresh()) open(); }, google: w => { open(); google(w); }, sync: async () => state === 'title' && (typeof stay === 'undefined' || !stay) && await fresh() || sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
+  return { kit: { C, SDK, have, el, btn, fresh, dress, wood: paintWood, name: () => name }, open: async () => { if (!await fresh()) open(); }, google: w => { open(); google(w); }, sync: async () => state === 'title' && (typeof stay === 'undefined' || !stay) && await fresh() || sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
 })();

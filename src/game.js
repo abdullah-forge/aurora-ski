@@ -237,7 +237,7 @@ $('tuner').addEventListener('touchstart', e => { if (grab) e.preventDefault(); }
 
 // --- the leaderboard and the sign-in live in cloud.js, which comes only when somebody opens the board or is signed in. A build without cloud/config.json and a downloaded page have neither
 const CLOUD = '/*CLOUD*/'; let club;
-const cloud = (job, w) => (club ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: CLOUD, onload: ok, onerror: no })))).then(() => Cloud[job](w), () => { club = 0; Promise.resolve(w).then(w => w?.close()); if (job !== 'sync') { $('how').textContent = 'The leaderboard needs internet. Your runs are kept on this device.'; $('how').hidden = false; fit(); } });
+const cloud = (job, w) => (club ||= new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: CLOUD, onload: ok, onerror: no })))).then(() => Cloud[job](w), () => { club = 0; Promise.resolve(w).then(w => w?.close()); if (job !== 'sync') { $('how').textContent = 'This needs internet. Your runs are kept on this device.'; $('how').hidden = false; fit(); } });
 // Google's window opens at the press itself: a browser blocks one that comes seconds later, when the sign-in code has arrived. (An installed game on an iPhone opens it in another way, by itself.)
 // Adblock Plus stops window.open on every vercel.app page, but not a link. So the second way is a link to a tiny page that says hello to the game, which then has its window. Gives the window, or a promise of it, or nothing
 const early = () => {
@@ -248,7 +248,7 @@ const early = () => {
     let late = false; addEventListener('message', function hello(e) { if (e.data !== a.href) return; removeEventListener('message', hello); URL.revokeObjectURL(a.href); late ? e.source.close() : ok(e.source); }); a.click(); setTimeout(() => { late = true; ok(null); }, 4000);
   });
 };
-$('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
+$('race').hidden = $('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('race').onclick = () => cloud('race'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
 
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
@@ -371,4 +371,4 @@ const sw = navigator.serviceWorker, askNew = () => { clearTimeout(again); kept?.
 if (sw) sw.oncontrollerchange = arrived;
 function renew() { if (!newer || document.querySelector('dialog[open]') || Date.now() - (sessionStorage.renewed || 0) < 6e4) return false; sessionStorage.renewed = Date.now(); location.reload(); return true; }   // at most once a minute: for a short time a host can send the old and the new version in turn
 function soon() { if (state === 'title' && !stay) renew(); }   // never in a run; after one, the next press brings the new version
-addEventListener('load', async () => { try { if (gl) { kept = await sw.register('sw.js'); askNew(); await arrived(); } } catch {} if (save.on) cloud('sync'); });
+addEventListener('load', async () => { try { if (gl) { kept = await sw.register('sw.js'); askNew(); await arrived(); } } catch {} if (save.on) cloud('sync'); if (location.hash[5]) cloud('race'); });   // #code: a friend sent a link to a room

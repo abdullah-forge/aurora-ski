@@ -49,6 +49,14 @@ After that it opens from its own icon and works with no internet. A new version 
 
 To publish, put the whole `dist` folder on any static host.
 
+## Race friends
+
+On the address above, **Race friends** opens a room for two to six. One makes the room and sends its code or link; the others write the code, or open the link, and need no account. The host starts, everybody hears the same 3, 2, 1, and all ski the same mountain at the same moment. You see your friends on the snow with their names, and you go through each other.
+
+A fall costs you time, as always. Whoever the avalanche (or what the season sends) catches is out and watches the others. The last one still skiing wins.
+
+A race needs internet all the time and cannot be paused: five seconds away from the game, or six without internet, and you are out. Everybody needs the same version of the game; the room says so when it differs.
+
 ## Leaderboard and sign-in
 
 On the address above, the Leaderboard button shows today's mountain and the best runs ever. Signing in (Google or email) is optional: it puts your runs on the board and keeps your seasons, friends and best runs on all your devices. Nothing is fetched for it until somebody presses the button. The board is a wooden race board that hangs on chains; its wood, medals, cloth and snow are drawn on your device for the season you are in, so no pictures are downloaded. A copy you build yourself has no leaderboard unless you connect your own Firebase project: see [cloud/README.md](cloud/README.md).
@@ -61,7 +69,8 @@ Needs only Node. Nothing to install.
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
     node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, places, seasons, picture to share, odd windows (uses installed Chrome)
-    node tools/rules-check.js # what the leaderboard's database allows (needs Java and Firebase's database emulator)
+    node tools/rules-check.js # what the database of the leaderboard and the races allows (needs Java and Firebase's database emulator)
+    node tools/race-check.js  # a race between three and six players with a mobile connection (the same)
     node tools/cloud-check.js # leaderboard and sign-in as two devices (the same, and Chrome); add "title" or "board" for one half
     node tools/icons.js     # after changing src/app/icon.svg (needs Python with Pillow)
     node tools/perf.js 4    # loading and frame speed, CPU 4x slower (uses installed Chrome)

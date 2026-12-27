@@ -29,6 +29,49 @@
         "$other": { ".validate": false }
       }
     },
+    // Rooms for races with friends: races/<code>. Whoever knows the code may read it; nobody can list the rooms. Everybody writes only at their own seat, 0 to 5; the host (h) starts a race. A room nobody has used for three hours may be taken over by a new one.
+    "races": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && $code.matches(/^[A-Z2-9]{5}$/) && (newData.exists() ? newData.hasChildren(['v', 'h', 't', 'p']) && newData.child('p/0/u').val() === auth.uid && (!data.exists() || data.child('t').val() < now - 10800000) : !data.child('p').exists())",
+        "v": { ".validate": "newData.isString() && newData.val().matches(/^aurora-ski-[0-9a-f]{10}$/)" },
+        "t": { ".write": "auth != null && data.parent().child('p/' + data.parent().child('h').val() + '/u').val() === auth.uid", ".validate": "newData.val() === now" },
+        // The host's seat. When that seat is empty, anybody in the room may put their own.
+        "h": { ".write": "auth != null && data.exists() && !data.parent().child('p/' + data.val()).exists() && data.parent().child('p/' + newData.val() + '/u').val() === auth.uid", ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+        "p": { "$i": {
+          ".write": "auth != null && $i.matches(/^[0-5]$/) && data.parent().parent().child('v').exists() && (!data.exists() || data.child('u').val() === auth.uid)",
+          ".validate": "$i.matches(/^[0-5]$/) && newData.hasChildren(['u', 'n'])",
+          "u": { ".validate": "newData.val() === auth.uid" },
+          "n": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{2,20}$/)" },
+          "$other": { ".validate": false }
+        } },
+        "s": { "$i": { ".write": "auth != null && data.parent().parent().child('p/' + $i + '/u').val() === auth.uid", ".validate": "newData.isString() && newData.val().length <= 90 && newData.val().matches(/^[-0-9,]+$/)" } },
+        "o": { "$i": {
+          ".write": "auth != null && data.parent().parent().child('p/' + $i + '/u').val() === auth.uid", ".validate": "newData.hasChildren(['r', 'm', 't'])",
+          "r": { ".validate": "newData.val() === data.parent().parent().parent().child('go/r').val()" },
+          "m": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+          "t": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        } },
+        "go": {
+          ".write": "auth != null && newData.exists() && data.parent().child('p/' + data.parent().child('h').val() + '/u').val() === auth.uid", ".validate": "newData.hasChildren(['r', 'seed', 'at', 'w'])",
+          "r": { ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1" },
+          "seed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000000000 && newData.val() % 1 === 0" },
+          "at": { ".validate": "newData.isNumber() && newData.val() > now && newData.val() < now + 20000" },
+          "w": { ".validate": "newData.isString() && newData.val().matches(/^[0-5]{2,6}$/)" },
+          "$other": { ".validate": false }
+        },
+        // Who won race r: the first word counts.
+        "win": {
+          ".write": "auth != null && newData.exists() && data.parent().child('p/' + newData.child('b').val() + '/u').val() === auth.uid && (!data.exists() || newData.child('r').val() > data.child('r').val())", ".validate": "newData.hasChildren(['r', 'i', 'b'])",
+          "r": { ".validate": "newData.val() === data.parent().parent().child('go/r').val()" },
+          "i": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5" },
+          "b": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        },
+        "$other": { ".validate": false }
+      }
+    },
     // What a player carries from phone to laptop. Only the player can see it. No email is kept here.
     "users": {
       "$uid": {
