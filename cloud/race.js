@@ -80,7 +80,7 @@ Cloud.race = (() => {
   }
   const clock1 = () => (last - game.t0) / 1000;          // seconds since the start, the same on every device
   function glide(r) {                                    // where a friend is now. Sideways and up: between the last places heard of; when the next one is late, straight on for a moment. Down the mountain: carried on to this moment, or everybody would see the others behind and think to be first
-    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b[0] || b.at(-1).t < 0) { if (b[0]) was.wear = b[0].wear; if (state === 'play') r.now = { ...was, x: run.x, z: run.bend.at(run.x) + r.side, vx: run.vx }; return; } const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
+    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b[0] || b.at(-1).t < 0) { if (b[0]) was.wear = b.at(-1).wear; if (state === 'play') r.now = { ...was, x: run.x, z: run.bend.at(run.x) + r.side, vx: run.vx }; return; } const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
     if (!c || p > c.t) { const q = c || a, e = clamp(p - q.t, 0, .4); r.now = { ...q, x: q.x + q.vx * e, z: q.z + q.vz * e, out: Math.max(0, q.out - e) }; }
     else {
       const d = c.t - a.t, k = clamp((p - a.t) / d, 0, 1), k2 = k * k, k3 = k2 * k, along = (s, v) => a[s] * (2 * k3 - 3 * k2 + 1) + a[v] * d * (k3 - 2 * k2 + k) + c[s] * (3 * k2 - 2 * k3) + c[v] * d * (k3 - k2), mix = s => lerp(a[s], c[s], k);
@@ -100,7 +100,7 @@ Cloud.race = (() => {
   }
   function tick() {                                      // once per frame
     const g = game, T = performance.now(), left = (g.at - now()) / 1000, me = g.list.find(r => r.i === seat);
-    if (state === 'wait') { const k = Math.ceil(left); if (!g.sent && linked) word();   // so that the others see what you wear
+    if (state === 'wait') { const k = Math.ceil(left); if (linked && T - g.sent > 500) word();   // so that the others see what you wear, also one whose phone was not ready for the first word
       if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = T + left * 1000; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
     if (state === 'play') {
       me.m = run.score; if (T - g.last > AWAY || !linked && T - cutAt > SILENT) { g.away = true; caught(); }   // a race cannot be paused: who looks away for five seconds, or has no internet for six, is out

@@ -38,7 +38,7 @@ function tally(end) {                                  // the metres so far coun
   save.top = Math.max(save.top, s); if (end) save.low = s < 400 ? (save.low || 0) + 1 : 0; store();
 }
 function finish() {
-  unguard();
+  guard(home);
   state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
@@ -68,11 +68,13 @@ function wonder() {                                     // the end of a run leav
   }
   map(run, known, now); return say || 'You know this whole mountain. A new one mixes it all again';
 }
-function fit() { const p = $('panel'); p.style.zoom = 1; p.style.zoom = Math.min(1, innerHeight / (p.getBoundingClientRect().bottom + 8)); }   // small windows and big page zoom: nothing scrolls here, so the panel shrinks until it fits
+function fit() { const p = $('panel'), zoom = z => { p.style.zoom = z; p.style.setProperty('--z', z); }; zoom(1); zoom(Math.min(1, innerHeight / (p.getBoundingClientRect().bottom + 8))); }   // small windows and big page zoom: nothing scrolls here, so the panel shrinks until it fits, but not the room it leaves for a notch (--z)
 function screen() {
   const t = (id, s) => { $(id).textContent = s; $(id).hidden = !s; };
-  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('wear').hidden = state !== 'title'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
+  if (state !== 'title') shop = -1; const at = shop >= 0; $('shop').hidden = !at;
+  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : at ? 'shop' : state; $('pause').hidden = state !== 'play'; $('wear').hidden = state !== 'title' || at; $('home').hidden = state === 'title'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch || at; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
   if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Slide to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', 'Press anywhere to ski'); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
+  if (at) { t('big', WEARS[shop][1]); t('l1', shop <= rank(save.sum) ? 'Yours' : `Yours in ${m(WEARS[shop][0] - save.sum)}. All your runs count`); }
   if (state === 'pause') { t('big', 'Paused'); t('l1', ''); t('l2', touch ? '' : 'If a key does nothing on your keyboard: A and D also turn, J also jumps, E also boosts.'); t('l3', 'Press anywhere to go on'); }
   if (state === 'over') {
     t('big', m(run.score)); const best = daily ? save.best : save.top;
@@ -158,8 +160,13 @@ function drive() {                                      // once per step: what i
   if (run.boosting) burn &&= 2; else if (burn > 1 || burn && run.boostKey) burn = 0;   // it burns until the booster is empty, you fall, or you tap again. A tap while you lie in the snow counts when you are up
   const b = on('boost') || burn > 0 && run.out <= 0; if (b && !run.boostKey && !run.boosting && run.fuel <= run.R.least) { tone(120, .12, .12, 'square', 90); for (const id of ['fuelbar', 'bb']) $(id).animate?.([{ translate: '-6px' }, { translate: '6px' }, { translate: '0' }], { duration: 90, iterations: 3 }); } run.press('boost', b);   // empty: say so
 }
+// choosing an outfit (shop: the one you look at, -1: not choosing). Those you do not have yet can be looked at too
+let shop = -1;
+function wardrobe(k) { shop = k; if (k < 0) unguard(); else { guard(); if (k <= rank(save.sum)) { load(); save.wear = k; store(); } } screen(); cv.focus(); }
+const other = () => wardrobe((shop + 1) % WEARS.length);
+$('wear').onclick = () => wardrobe(save.wear | 0); $('other').onclick = other; $('ok').onclick = () => wardrobe(-1);
 function press(d = state === 'title' || daily, again = true, from = 0) {   // starts, goes on, or skis again; true when the press was used for that. The two mountain buttons come here too, so a late jump cannot press them
-  if (!gl) return true;
+  if (!gl) return true; if (shop >= 0) { other(); return true; } if (performance.now() - homeAt < 500) return true;
   if (gl.isContextLost()) { if (performance.now() - gone > 3000) location.reload(); return true; }   // it often comes back by itself: wait 3 seconds first, so a run is not thrown away
   if (!save.mute) audio(); if (state === 'play') return false;
   if (state === 'pause') { load(); state = 'play'; back0 = clock; screen(); wake(); guard(); } else if (state === 'title' || performance.now() - lostAt > rest) { if (state === 'title' || !renew()) begin(d, again, from); } else rest = 900; return true;
@@ -181,10 +188,13 @@ function move(e) {
 }
 let back0 = -9;                                       // when play went on after a pause: time starts slowly, so you can find your fingers
 let gone = Infinity;                                  // when the picture was lost
-let back;                                             // Android: the back gesture pauses a run instead of closing the app
-function guard() { unguard(); if (window.CloseWatcher) { back = new CloseWatcher(); back.onclose = pause; } }
+let back;                                             // Android: the back gesture pauses a run, then goes to the title, and only there it closes the app
+function guard(to = pause) { unguard(); if (window.CloseWatcher) { back = new CloseWatcher(); back.onclose = to; } }
 function unguard() { back?.destroy(); back = null; }
-function pause() { drop(); if (state !== 'play') return; unguard(); state = 'pause'; tally(); hush(); screen(); }
+function pause() { drop(); if (shop >= 0) wardrobe(-1); if (state !== 'play') return; guard(home); state = 'pause'; tally(); hush(); screen(); }
+let homeAt = -1e3;                                     // a double tap on Home must not start a run
+function home() { unguard(); hush(); start(4, undefined, save.sea); state = 'title'; homeAt = performance.now(); screen(); cv.focus(); wake(); if (save.on) cloud('sync'); soon(); }   // the metres so far were counted at the pause or at the end
+$('home').onclick = home;
 cv.onpointerdown = e => {
   if (e.button && e.pointerType !== 'mouse') return; if (e.isPrimary && e.pointerType === 'touch') drop(true);   // phones can lose the end of an old touch
   e.preventDefault(); cv.focus({ preventScroll: true }); try { cv.setPointerCapture(e.pointerId); } catch {} const t = e.pointerType !== 'mouse'; if (t !== touch && e.pointerType) { touch = t; if (state !== 'title') screen(); else setTimeout(screen); }
@@ -253,8 +263,6 @@ const early = () => {
 };
 $('race').hidden = $('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('race').onclick = () => cloud('race'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
 
-$('wear').onclick = () => { load(); save.wear = ((save.wear | 0) + 1) % (rank(save.sum) + 1); store(); $('l2').textContent = WEARS[save.wear][1] + (nextWear() && `. ${nextWear()}. All your runs count`); fit(); cv.focus(); };
-
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
 onappinstalled = () => { ask = null; $('install').hidden = true; };
@@ -303,7 +311,7 @@ let spots = [], look = 0;
 function panes() { if (!view || look-- > 0) return; look = 8; const k = view.w / cv.clientWidth, out = []; for (const [e, c] of PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2; if (w) out.push([[(q.x + w) * k, view.h - (q.y + h) * k, w * k, h * k], [(c.endsWith('%') ? w : parseFloat(c)) * k, 14 * k]]); } spots = out; }   // where the panels are: the picture is frosted behind them. Looked up every few frames, and before the page changes, because then the browser already knows
 function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
-  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: save.wear, out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
+  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: shop < 0 ? save.wear : shop, shop: shop >= 0, out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
 }
 const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Slide a finger: you go where it goes'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
 function learn() {                                      // each tip stays until you have done it once
@@ -353,7 +361,7 @@ function frame(now) {
   }
   while (acc >= STEP) {
     acc -= STEP; if (state !== 'play' && state !== 'title') continue;
-    if (state === 'title') run.bot(); else drive();
+    if (state === 'title') { run.bot(); if (shop >= 0) { run.press('boost', false); for (const g of run.sparks) g.on = 0; } } else drive();
     prev = { x: run.x, y: run.y, z: run.z }; run.step(); effects(); if (state === 'play') learn();
     if (state === 'title' && (run.dead || run.x > STARTS[Math.max(1, run.from) + 1] - 2700)) start(run.seed + 1, undefined, save.sea); else if (run.dead) finish();   // the demo stops before the next season comes into sight
   }
