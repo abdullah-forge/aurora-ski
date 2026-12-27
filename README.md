@@ -10,7 +10,7 @@ Turn between trees, rocks and snowmen, jump over logs, fly off ramps. Crystals a
 
 Every season has its own danger on the run too: streams to jump, fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point.
 
-The metres of all your runs add up. At 10,000, 15,000, 25,000 and 35,000 m you get a new outfit, in the middle of the run: a wool hat, a speed suit, a fox suit and a space suit. The Outfit button on the title shows all of them on the skier, also those you do not have yet, and changes what you wear. In a race your friends see it too, with the jacket in the colour of your place in the room.
+The metres of all your runs add up. At 10,000, 15,000, 25,000 and 35,000 m you get a new outfit, in the middle of the run: a wool hat, a speed suit, a fox suit and a space suit. The Outfit button on the title changes what you wear; an outfit you do not have yet is locked and shows only as a dark shape. In a race your friends see it too, with the jacket in the colour of your place in the room.
 
 The way down also leads through six places, in a new order on every mountain, and in each one somebody waits beside the run. You do not know who until you get there.
 
