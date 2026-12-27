@@ -36,9 +36,9 @@ const Cloud = (() => {
   async function sync() {
     await ready(); if (!me) { note(); return; }
     const day = dayNumber(), uid = me.uid, [mine, today] = await Promise.all([db('users/' + uid), db(`day/${day}/${uid}`)]); name = mine?.n || name; if (!name) return;
-    load(); save.top = Math.max(save.top, mine?.top || 0, today?.s || 0); save.sea = Math.max(save.sea, mine?.sea || 0); for (const k of mine?.met || '') if (!save.met.includes(+k)) save.met.push(+k);
+    load(); save.top = Math.max(save.top, mine?.top || 0, today?.s || 0); save.sea = Math.max(save.sea, mine?.sea || 0); save.sum = Math.max(save.sum, mine?.sum || 0); for (const k of mine?.met || '') if (!save.met.includes(+k)) save.met.push(+k);
     if (today && save.day !== day) { save.day = day; save.best = 0; save.runs = []; } if (save.day === day) save.best = Math.max(save.best, today?.s || 0); store();
-    const s = save.day === day ? save.best : 0, put = { [`users/${uid}/n`]: name, [`users/${uid}/top`]: save.top, [`users/${uid}/sea`]: save.sea, [`users/${uid}/met`]: [...save.met].sort().join('') };
+    const s = save.day === day ? save.best : 0, put = { [`users/${uid}/n`]: name, [`users/${uid}/top`]: save.top, [`users/${uid}/sea`]: save.sea, [`users/${uid}/sum`]: save.sum, [`users/${uid}/met`]: [...save.met].sort().join('') };
     if (save.top) put['best/' + uid] = { n: name, s: save.top }; if (s) { put[`day/${day}/${uid}`] = { n: name, s }; put[`users/${uid}/days/${day}`] = true; }
     await db('', 'PATCH', put);
   }

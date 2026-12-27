@@ -57,31 +57,30 @@ Cloud.race = (() => {
     screen = () => { const s = state; state = 'play'; kept.screen(); state = s; if (s === 'watch') for (const id of ['pads', 'fuelbar', 'tip']) $(id).hidden = true; };   // no title and no menu while it lasts
     finish = caught; drift = dt => { tick(); if (game) kept.drift(dt); };
     skier = (list, X, Y, Z, s, dt, ox, oy) => {
-      const from = list.length, w = kept.skier(list, X, Y, Z, s, dt, ox, oy), own = [pose, loose], g = game, me = g.eye || g.list.find(r => r.i === seat); g.o = [ox, oy]; suit(list, from, me.i);
+      const g = game, me = g.eye || g.list.find(r => r.i === seat), w = kept.skier(list, X, Y, Z, { ...s, hue: SUITS[me.i][1], wear: g.eye ? me.now.wear : save.wear }, dt, ox, oy), own = [pose, loose]; g.o = [ox, oy];
       for (const r of g.list) if (r !== me && !r.out && r.i !== seat) {
-        const p = r.now; if (p.x < s.x - 160 || p.x > s.x + 2400) continue; const n = list.length, dx = p.x - s.x, dz = p.z - s.z, room1 = dx < 0 ? 13 - dx * .3 : 13 - dx * .22, over = Math.abs(dz) < room1; r.way = over ? r.way || (dz < 0 ? -1 : 1) : 0; r.push += ((over ? r.way * room1 - dz : 0) - r.push) * (1 - Math.exp(-dt * 8)); const z = p.z + r.push, y = run.ground(p.x, z) + Math.max(0, p.h); [pose, loose] = [r.pose, r.loose];   // skiers go through each other; so that you can see both, a friend in the same place is drawn beside you, and one behind you does not stand between you and the camera
-        kept.skier(list, p.x - ox, y - oy + .3, z, { ...p, y, z, slope: run.slope(p.x, z), ram: p.boosting ? 1 : 0, combo: 0, safe: 0, hit: 0, tumble: run.R.tumble, t: s.t + r.i, dt }, dt, ox, oy); [r.pose, r.loose] = [pose, loose]; suit(list, n, r.i);
+        const p = r.now; if (p.x < s.x - 160 || p.x > s.x + 2400) continue; const dx = p.x - s.x, dz = p.z - s.z, room1 = dx < 0 ? 13 - dx * .3 : 13 - dx * .22, over = Math.abs(dz) < room1; r.way = over ? r.way || (dz < 0 ? -1 : 1) : 0; r.push += ((over ? r.way * room1 - dz : 0) - r.push) * (1 - Math.exp(-dt * 8)); const z = p.z + r.push, y = run.ground(p.x, z) + Math.max(0, p.h); [pose, loose] = [r.pose, r.loose];   // skiers go through each other; so that you can see both, a friend in the same place is drawn beside you, and one behind you does not stand between you and the camera
+        kept.skier(list, p.x - ox, y - oy + .3, z, { ...p, hue: SUITS[r.i][1], y, z, slope: run.slope(p.x, z), ram: p.boosting ? 1 : 0, combo: 0, safe: 0, hit: 0, tumble: run.R.tumble, t: s.t + r.i, dt }, dt, ox, oy); [r.pose, r.loose] = [pose, loose];
         if (!p.air && Math.random() < .25 + Math.abs(p.steer) * .5) puff(.4, { x: p.x - 9, y: y + 1, z, vx: p.vx * .4, vz: p.vz * .3 });
       } [pose, loose] = own; return w;
     };
     render = s => { kept.render(s); if (game) tags(s); };
   }
-  function suit(list, from, i) { if (i) for (let j = from + 8; j < list.length; j += 15) if (list[j] > .8 && list[j + 1] < .11 && list[j + 2] < .06) { const k = list[j] / .82; for (let q = 0; q < 3; q++) list[j + q] = SUITS[i][1][q] * k; } }   // jacket, skis and helmet: everything that is red on the first skier
   function begin(g) {
     const who = [...g.w].map(Number); game = { r: g.r, seed: g.seed, at: g.at, t0: performance.now() + g.at - now(), win: null, eye: null, sent: 0, last: performance.now(), count: 9, over: 0, called: false, wall: new Danger(RULES), list: who.map((i, k) => ({ i, n: here(i)?.n || '?', side: (k - (who.length - 1) / 2) * 19, buf: [], base: null, seen: performance.now(), raw: '', m: 0, out: null, pose: null, loose: null, way: 0, push: 0, at: 0 })) }; result = null;
     if (box.open) box.close(); $('card').close(); signs(); borrow(); const low = save.low; save.low = 0; start(g.seed, false, 0); save.low = low;   // the same rules for everybody, also after short runs
     run.step = ski; lane = null; state = 'wait'; screen(); run.z = run.bend.at(run.x) + game.list.find(r => r.i === seat).side; run.y = run.ground(run.x, run.z); prev = { x: run.x, y: run.y, z: run.z }; for (const r of game.list) r.now = { x: run.x, z: run.bend.at(run.x) + r.side, h: 0, vx: 0, vy: 0, vz: 0, steer: 0, air: false, boosting: false, tuck: false, brake: false, out: 0, fuel: .5, gap: 700 };
     cv.focus({ preventScroll: true }); wake(); guard();
   }
-  const pack = () => { const r = run, f = clamp(acc / STEP, 0, 1), x = lerp(prev.x, r.x, f), z = lerp(prev.z, r.z, f); return [game.r, r.n, x * 10, z * 10, (lerp(prev.y, r.y, f) - r.ground(x, z)) * 10, r.vx, r.vz, r.vy, r.steer * 100, (r.air && r.flight > .03) | r.boosting << 1 | r.down << 2 | (r.tucked > 0) << 3, r.out * 100, r.x - r.snow, r.fuel * 100, last - game.t0].map(Math.round).join(); };
-  function take(r, raw) {                                // the last number is the time on that device's own clock, not the steps it has skied: a device that stumbles skips steps
-    r.raw = raw; const v = String(raw || '').split(',').map(Number); if (v.length !== 14 || v[0] !== game.r || !v.every(Number.isFinite)) return; const T = performance.now() / 1000, t = v[13] / 1000, old = r.buf.at(-1); if (old && t <= old.t) return;
-    r.buf.push({ t, n: v[1], x: v[2] / 10, z: v[3] / 10, h: v[4] / 10, vx: v[5], vz: v[6], vy: v[7], steer: v[8] / 100, air: !!(v[9] & 1), boosting: !!(v[9] & 2), brake: !!(v[9] & 4), tuck: !!(v[9] & 8), out: v[10] / 100, gap: v[11], fuel: v[12] / 100 });
+  const pack = () => { const r = run, f = clamp(acc / STEP, 0, 1), x = lerp(prev.x, r.x, f), z = lerp(prev.z, r.z, f); return [game.r, r.n, x * 10, z * 10, (lerp(prev.y, r.y, f) - r.ground(x, z)) * 10, r.vx, r.vz, r.vy, r.steer * 100, (r.air && r.flight > .03) | r.boosting << 1 | r.down << 2 | (r.tucked > 0) << 3, r.out * 100, r.x - r.snow, r.fuel * 100, last - game.t0, save.wear | 0].map(Math.round).join(); };
+  function take(r, raw) {                                // the 14th number is the time on that device's own clock, not the steps it has skied: a device that stumbles skips steps. The last one is the outfit
+    r.raw = raw; const v = String(raw || '').split(',').map(Number); if (v.length !== 15 || v[0] !== game.r || !v.every(Number.isFinite)) return; const T = performance.now() / 1000, t = v[13] / 1000, old = r.buf.at(-1); if (old && t <= old.t) return;
+    r.buf.push({ t, n: v[1], x: v[2] / 10, z: v[3] / 10, h: v[4] / 10, vx: v[5], vz: v[6], vy: v[7], steer: v[8] / 100, air: !!(v[9] & 1), boosting: !!(v[9] & 2), brake: !!(v[9] & 4), tuck: !!(v[9] & 8), out: v[10] / 100, gap: v[11], fuel: v[12] / 100, wear: clamp(v[14] | 0, 0, WEAR.length - 1) });
     const late = T - t; r.base = r.base === null || late < r.base ? late : r.base + (late - r.base) * .02; r.seen = performance.now(); if (r.out?.gone) r.out = null; const w = game.wall; w.x = Math.max(w.x, v[2] / 10 - v[11]);   // base: the quickest way a message has come so far; it creeps up when the way gets longer. Should our danger have fallen behind that friend's, it takes the same place
   }
   const clock1 = () => (last - game.t0) / 1000;          // seconds since the start, the same on every device
   function glide(r) {                                    // where a friend is now. Sideways and up: between the last places heard of; when the next one is late, straight on for a moment. Down the mountain: carried on to this moment, or everybody would see the others behind and think to be first
-    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b.length) { if (state === 'play') r.now = { ...was, x: run.x, z: run.bend.at(run.x) + r.side, vx: run.vx }; return; } const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
+    const b = r.buf, was = r.now, dt = (last - r.at) / 1000; r.at = last; if (!b[0] || b.at(-1).t < 0) { if (b[0]) was.wear = b[0].wear; if (state === 'play') r.now = { ...was, x: run.x, z: run.bend.at(run.x) + r.side, vx: run.vx }; return; } const p = last / 1000 - r.base - LAG; while (b.length > 2 && b[1].t <= p) b.shift(); const [a, c] = b;
     if (!c || p > c.t) { const q = c || a, e = clamp(p - q.t, 0, .4); r.now = { ...q, x: q.x + q.vx * e, z: q.z + q.vz * e, out: Math.max(0, q.out - e) }; }
     else {
       const d = c.t - a.t, k = clamp((p - a.t) / d, 0, 1), k2 = k * k, k3 = k2 * k, along = (s, v) => a[s] * (2 * k3 - 3 * k2 + 1) + a[v] * d * (k3 - 2 * k2 + k) + c[s] * (3 * k2 - 2 * k3) + c[v] * d * (k3 - k2), mix = s => lerp(a[s], c[s], k);
@@ -91,6 +90,7 @@ Cloud.race = (() => {
     const ex = was.x + (was.v || q.v) * dt - q.x; if (Math.abs(ex) < 300) q.x = Math.max(q.x + ex * Math.exp(-dt * 7), was.x + 20 * dt); q.z = run.bend.at(q.x) + u; const ez = was.z + was.vz * dt - q.z; if (Math.abs(ez) < 200) q.z += ez * Math.exp(-dt * 12);   // a guess that was wrong is put right within a moment, not at once, and never backwards
     if (!r.out) r.m = Math.max(0, Math.floor(q.x / 10));
   }
+  const word = () => { game.sent = performance.now(); D.set(at('s/' + seat), pack()).catch(() => {}); };
   function hunt() {                                      // the danger for all goes on by one step, after whoever is last
     const w = game.wall; let x = 1e9, lies = false; for (const r of game.list) if (!r.out) { const p = r.i === seat ? run : r.now; if (p.x < x) { x = p.x; lies = p.out > 0; } } if (x < 1e9) w.step(STEP, x, lies, run.leg(x)); else w.t += STEP;
   }
@@ -100,10 +100,11 @@ Cloud.race = (() => {
   }
   function tick() {                                      // once per frame
     const g = game, T = performance.now(), left = (g.at - now()) / 1000, me = g.list.find(r => r.i === seat);
-    if (state === 'wait') { const k = Math.ceil(left); if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = T + left * 1000; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
+    if (state === 'wait') { const k = Math.ceil(left); if (!g.sent && linked) word();   // so that the others see what you wear
+      if (left <= 0) { state = 'play'; back0 = -9; acc = 0; g.t0 = T + left * 1000; big('Go', 900); bell(7); } else if (k < 4 && k !== g.count) { g.count = k; big(k, 950); tone(330, .16, .14, 'triangle'); } }
     if (state === 'play') {
       me.m = run.score; if (T - g.last > AWAY || !linked && T - cutAt > SILENT) { g.away = true; caught(); }   // a race cannot be paused: who looks away for five seconds, or has no internet for six, is out
-      else if (linked && T - g.sent > EVERY) { g.sent = T; D.set(at('s/' + seat), pack()).catch(() => {}); }
+      else if (linked && T - g.sent > EVERY) word();
     } g.last = T;
     for (const r of g.list) if (r !== me) { glide(r); if (!r.out && left < -SILENT / 1000 && T - r.seen > SILENT) r.out = { m: r.m, t: now(), gone: true }; }
     if (state === 'watch') { while (g.wall.t < clock1()) hunt(); if (!g.eye || g.eye.out && !g.win) { const L = g.list.filter(r => !r.out && r !== me).sort((a, b) => b.m - a.m); if (L[0]) watch(L[0]); } if (g.eye) look(); }

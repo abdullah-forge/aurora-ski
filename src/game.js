@@ -8,12 +8,15 @@ const GENTLE = { ...RULES, pace: 1.06, snow: 126, snowUp: 1.02 };   // after two
 // --- save: one small key; the game still works when storage is blocked
 const KEY = 'aurora-ski2'; let save = { mute: false, day: 0, best: 0, runs: [], top: 0, knows: [], sea: 0 };   // sea: the farthest season you have reached, as its leg
 const store = () => { try { localStorage[KEY] = JSON.stringify(save); } catch {} };
-const load = () => { try { save = { ...save, ...JSON.parse(localStorage[KEY] || '{}') }; } catch {} if (!save.met) { save = { ...save, day: 0, best: 0, runs: [], met: [] }; store(); } }; load();   // the app and a browser tab can be open together, so read again before each change
+const load = () => { try { save = { ...save, ...JSON.parse(localStorage[KEY] || '{}') }; } catch {} if (!save.met) { save = { ...save, day: 0, best: 0, runs: [], met: [] }; store(); } save.sum ??= save.top; }; load();   // the app and a browser tab can be open together, so read again before each change
 
 // --- state: 'title' (demo plays), 'play', 'over', 'pause'
 let state = 'title', run, seed, daily = true, acc = 0, last = 0, overAt = 0, lostAt = 0, rest = RETRY, clock = 0, looping = false, hit = 0;
 let prev = { x: 0, y: 0, z: 0 }, spray = [], pace = 1 / 60, slow = 0, best = 0, was = 0, cap = Infinity, puffId = 0, born = 0, tunes = 0, tuned = 0;
 
+// new clothes for the metres of all your runs together (save.sum); how they look is WEAR in scene.js
+const WEARS = [[0, 'Red jacket'], [1e4, 'Wool hat'], [15e3, 'Speed suit'], [25e3, 'Fox suit'], [35e3, 'Space suit']], rank = n => WEARS.filter(w => w[0] <= n).length - 1;
+const nextWear = () => { const w = WEARS[rank(save.sum) + 1]; return w ? `New outfit in ${m(w[0] - save.sum)}` : ''; };
 function start(newSeed, isDaily, from = 0) {
   if (newSeed !== seed) far = isDaily ? bestOn(newSeed) : 0; leg = from - 1; saidAt = -9; turned = '';
   seed = newSeed; daily = isDaily; run = new Run(seed, save.low > 1 && isDaily != null ? GENTLE : RULES, from); const top = isDaily == null ? 0 : isDaily ? bestOn(seed) : save.top; run.goal = top > 60 ? run.x0 + top * 10 : 0;   // goal: a ribbon across the run where your best one ended
@@ -27,7 +30,7 @@ function begin(isDaily, again, from) {
   start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
 }
 function tally(end) {                                  // the metres so far count, also at a pause: a phone may close a paused game
-  const s = run.score; load();
+  const s = run.score; load(); save.sum += s - (run.paid || 0); run.paid = s;
   daily &&= seed === save.day || save.day !== dayNumber();   // yesterday's run, ended here after today's mountain was skied in another window: it counts for best ever only
   if (daily && save.day !== seed) { save.day = seed; save.best = 0; save.runs = []; }
   run.record = s >= (daily ? save.best : save.top);      // >=: a run caught on the metre where it was paused is still the best
@@ -68,13 +71,13 @@ function wonder() {                                     // the end of a run leav
 function fit() { const p = $('panel'); p.style.zoom = 1; p.style.zoom = Math.min(1, innerHeight / (p.getBoundingClientRect().bottom + 8)); }   // small windows and big page zoom: nothing scrolls here, so the panel shrinks until it fits
 function screen() {
   const t = (id, s) => { $(id).textContent = s; $(id).hidden = !s; };
-  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
+  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : state; $('pause').hidden = state !== 'play'; $('wear').hidden = state !== 'title'; $('today').parentNode.hidden = state === 'pause'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; $('tune').hidden = state !== 'title' && state !== 'pause' || !touch; state === 'pause' ? $('l3').after($('tune')) : $('pause').before($('tune')); pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state === 'over' || touch; if (state !== 'play') $('tip').hidden = true;
   if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Slide to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', 'Press anywhere to ski'); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
   if (state === 'pause') { t('big', 'Paused'); t('l1', ''); t('l2', touch ? '' : 'If a key does nothing on your keyboard: A and D also turn, J also jumps, E also boosts.'); t('l3', 'Press anywhere to go on'); }
   if (state === 'over') {
     t('big', m(run.score)); const best = daily ? save.best : save.top;
     t('l1', `The ${foe().toLowerCase()} got you. ` + (run.record ? (daily ? 'Your best today' : 'Your best ever') : best - run.score < 30 + best * .08 ? `Only ${m(best - run.score)} short of your best${daily ? ' today' : ''}` : `Best ${daily ? 'today' : 'ever'} ${m(best)}`));
-    t('l2', turned || run.news[0] ? (turned && `You reached ${turned.toLowerCase()}. From now on you can start there. `) + (run.news[0] ? `New friend${run.news[1] ? 's' : ''}: ${run.news.join(', ')}` : '') : run.fuel > .5 ? `You still had booster left. Use it when the ${foe().toLowerCase()} is close` : `Crystals: ${run.lit}. Big jumps: ${run.flights}. Both fill your booster`);
+    t('l2', turned || run.news[0] || run.wear ? (run.wear ? `New outfit: ${run.wear}. ` : '') + (turned && `You reached ${turned.toLowerCase()}. From now on you can start there. `) + (run.news[0] ? `New friend${run.news[1] ? 's' : ''}: ${run.news.join(', ')}` : '') : [run.fuel > .5 ? `You still had booster left. Use it when the ${foe().toLowerCase()} is close` : `Crystals: ${run.lit}. Big jumps: ${run.flights}`, nextWear()].filter(q => q).join('. '));
     t('l3', touch ? 'Ski again' : 'Press anywhere to ski again'); t('ask', wonder());
   }
   $('mute').setAttribute('aria-pressed', save.mute); $('mute').setAttribute('aria-label', save.mute ? 'Sound is off' : 'Sound is on'); $('waves').style.display = save.mute ? 'none' : '';
@@ -250,6 +253,8 @@ const early = () => {
 };
 $('race').hidden = $('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('race').onclick = () => cloud('race'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
 
+$('wear').onclick = () => { load(); save.wear = ((save.wear | 0) + 1) % (rank(save.sum) + 1); store(); $('l2').textContent = WEARS[save.wear][1] + (nextWear() && `. ${nextWear()}. All your runs count`); fit(); cv.focus(); };
+
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
 onappinstalled = () => { ask = null; $('install').hidden = true; };
@@ -298,13 +303,14 @@ let spots = [], look = 0;
 function panes() { if (!view || look-- > 0) return; look = 8; const k = view.w / cv.clientWidth, out = []; for (const [e, c] of PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2; if (w) out.push([[(q.x + w) * k, view.h - (q.y + h) * k, w * k, h * k], [(c.endsWith('%') ? w : parseFloat(c)) * k, 14 * k]]); } spots = out; }   // where the panels are: the picture is frosted behind them. Looked up every few frames, and before the page changes, because then the browser already knows
 function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
-  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
+  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: save.wear, out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, hit, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = 0;
 }
 const TIPS = [['turn', '<kbd>←</kbd> <kbd>→</kbd> Turn', 'Slide a finger: you go where it goes'], ['fast', '<kbd>↑</kbd> Go faster', 'Push up: faster, down: slower'], ['jump', '<kbd>Space</kbd> Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', '<kbd>X</kbd> Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', '<kbd>X</kbd> Boost away!', 'Boost away!'], WHOIS = ['who', 'Who is that? Ski close', 'Who is that? Ski close'];
 function learn() {                                      // each tip stays until you have done it once
   const r = run, did = { turn: Math.abs(r.steer) > .3, fast: r.n > 200 && (touch ? !!stick && stick.up : r.up), jump: r.jumped, boost: r.boosting };
   for (const [q] of TIPS) if (did[q] && !save.knows.includes(q) && (learnt[q] = (learnt[q] || 0) + 1) > (q === 'jump' ? 0 : 40)) { load(); save.knows.push(q); store(); }
   if (r.at > leg) { leg = r.at; const n = SEASONS[season(leg)][0], y = (leg + 3) / 4 | 0; tell(leg < 2 ? PLACES[1][0] : n + (y > 1 ? ', year ' + y : '') + ': ' + PLACES[r.way[leg]][0]); if (leg > 1 && leg < 5) { load(); if (leg > save.sea) { save.sea = leg; turned = n; store(); } } }
+  const w = rank(save.sum + r.score - (r.paid || 0)); if (w > rank(save.sum) && !r.wear) { r.wear = WEARS[w][1]; load(); save.wear = w; store(); tell('New outfit: ' + r.wear); gust(9); }
   const S = SEASONS[season(leg)], fresh = S[3] && !save.knows.includes(S[0]); if (fresh && clock - saidAt > 9) { load(); save.knows.push(S[0]); store(); }
   const i = r.leg(r.x + 1300), x = r.spot(i), k = r.x - r.snow < 300 && r.fuel > r.R.least && !r.boosting && !r.out ? FLEE : clock - saidAt < 3 ? [said, said, said] : fresh ? [S[3], S[3], S[3]] : x > r.x && x < r.x + 1300 && r.way[i] && save.met.length < 2 && !save.met.includes(r.way[i]) ? WHOIS : TIPS.find(t => !save.knows.includes(t[0])); if (!k || r.n < 60) { $('tip').hidden = true; return; }
   if ($('tip').dataset.k !== k[0] + touch) { $('tip').dataset.k = k[0] + touch; $('tip').innerHTML = k[touch ? 2 : 1]; } $('tip').hidden = false;

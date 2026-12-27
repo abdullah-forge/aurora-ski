@@ -79,6 +79,7 @@
         ".write": "auth != null && auth.uid === $uid",
         "n": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{2,20}$/)" },
         "top": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+        "sum": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 === 0" },
         "sea": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 === 0" },
         "met": { ".validate": "newData.isString() && newData.val().matches(/^[1-6]{0,6}$/)" },
         "days": { "$day": { ".validate": "newData.val() === true && $day.matches(/^[0-9]{5}$/)" } },

@@ -4,7 +4,7 @@
 
 ![The same mountain in winter, spring, summer and autumn](screenshot.jpg)
 
-Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 60 KB): no libraries, no tracking, and no account needed.
+Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 61 KB to download): no libraries, no tracking, and no account needed.
 
 Turn between trees, rocks and snowmen, jump over logs, fly off ramps. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
 

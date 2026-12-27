@@ -65,7 +65,7 @@ body:before{content:'';position:fixed;z-index:1;inset:0 0 auto;height:130px;back
 button{font:inherit;color:#fff;border-radius:10px;min-width:44px;min-height:44px;padding:0 16px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid #ffc83d;outline-offset:2px}
 #hud button{padding:0;display:grid;place-items:center}
-#hud #tune{padding:0 14px}
+#hud #tune,#hud #wear{padding:0 14px}
 #l3+#tune{margin-top:12px}
 svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #panel{top:max(9vh,64px,env(safe-area-inset-top) + 56px);padding:0 max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));text-align:center}
@@ -106,7 +106,7 @@ h1{font-size:clamp(44px,9vmin,84px);line-height:1;margin:0 0 10px;font-weight:80
 <body>
 <canvas id="cv" tabindex="0" role="application" aria-label="Aurora. Arrow keys turn, Up goes faster, Down slows, Space jumps, X is the booster."></canvas>
 <div id="hud">
-<div id="dist"></div>
+<button id="wear">Outfit</button><div id="dist"></div>
 <button id="tune" hidden>Controls</button>
 <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
 <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg></button>
