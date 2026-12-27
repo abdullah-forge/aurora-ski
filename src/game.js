@@ -114,12 +114,13 @@ function paint() {
 // --- sound: made here, no files
 let ac, noise = {}, hiss, main, fx;                      // main: everything; fx: hits, jumps and bells, on their way to main
 const loud = () => { if (ac) for (const [g, k] of [[main, 'vol'], [fx, 'fx']]) g.gain.setTargetAtTime((save.set?.[k] ?? 1) ** 1.6, ac.currentTime, .03); };
-function audio() {
+const gestured = () => navigator.userActivation?.hasBeenActive !== false;   // browsers refuse sound and trembling before the first real press, and say so in the console
+function audio(lift) {
   if (ac) {
     const a = ac, t = a.currentTime; a.resume().catch(() => {});
     return setTimeout(() => { if (a === ac && a.currentTime === t && !document.hidden) { a.close().catch(() => {}); ac = null; } }, 5000);   // stuck, as can happen on iPhone after switching apps: the next press makes a new one. A normal first start took up to 2.4 s on a busy laptop, so be patient
   }
-  try {
+  if (lift || gestured()) try {
     if (navigator.audioSession) navigator.audioSession.type = 'ambient';   // iPhone: play along with the player's own music and obey the silent switch
     ac = new (window.AudioContext || webkitAudioContext)(); main = ac.createGain(); fx = ac.createGain(); fx.connect(main).connect(ac.destination); main.gain.value = (save.set?.vol ?? 1) ** 1.6; loud();
     const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0), n = ac.createBufferSource(); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = hiss = b; n.loop = true; n.start();
@@ -133,7 +134,7 @@ function tone(f, len, vol, type = 'sine', to = f) {
 function crack(f, len, vol, type = 'lowpass') {         // a knock, a crunch or a splinter: a short piece of noise that gets darker
   if (!ac || save.mute) return; const t = ac.currentTime, n = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = hiss; n.loop = true; q.type = type; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(f * .25, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); n.connect(q).connect(g).connect(fx); n.start(t, Math.random()); n.stop(t + len);
 }
-const buzz = ms => touch && !save.mute && navigator.vibrate?.(ms);   // phones that can, tremble a little
+const buzz = ms => touch && !save.mute && gestured() && navigator.vibrate?.(ms);   // phones that can, tremble a little
 function thunder(d) {                                   // d = metres away. Sound needs its time: 343 m in a second. Near it cracks, far away only the deep part is left and rolls on
   if (!ac || save.mute || state !== 'play') return; const t = ac.currentTime + d / 343, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), len = 1.1 + Math.min(4, d / 130), v = 1 / (1 + d / 260);
   n.buffer = hiss; n.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(9000 / (1 + d / 18), t); f.frequency.exponentialRampToValueAtTime(70, t + len); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(v * .7, t); for (let i = 1; i < 7; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 7) * (.25 + .75 * Math.random()), t + len * i / 7); g.gain.linearRampToValueAtTime(0, t + len); n.connect(f).connect(g).connect(fx); n.start(t, Math.random()); n.stop(t + len);
@@ -214,7 +215,7 @@ cv.onpointerdown = e => {
 };
 cv.onpointermove = move;
 function release(e) { const id = e.pointerId; held.delete(id); if (stick && stick.id === id) { const s = stick; stick = null; if (state === 'play' && s.far < 10 && e.timeStamp - s.t < 220) { held.forEach((k, i) => k || held.delete(i)); hold('tap', 'jump'); setTimeout(() => held.delete('tap'), 130); } } }   // a quick tap anywhere jumps. The events' own times count, so a tap is not lost when the phone stops for a moment; empty entries are thumbs that only rest: they may steer again
-cv.onpointerup = e => { held.delete('right button'); release(e); if (!save.mute) audio(); };   // phones allow sound only when a finger lifts, not when it lands
+cv.onpointerup = e => { held.delete('right button'); release(e); if (!save.mute) audio(1); };   // phones allow sound only when a finger lifts, not when it lands
 cv.onpointercancel = cv.onlostpointercapture = e => { held.delete('right button'); held.delete(e.pointerId); if (stick && stick.id === e.pointerId) stick = null; };
 oncontextmenu = e => { if (!e.target.closest?.('dialog')) e.preventDefault(); };
 cv.addEventListener('touchstart', e => e.preventDefault(), { passive: false });   // iPhone: a long hold must not open the text magnifier
