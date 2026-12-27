@@ -15,7 +15,7 @@ The free plan allows 100 connections at one time, so about 100 people can race a
 1. In the [Firebase console](https://console.firebase.google.com) create a project. Google Analytics is not needed.
 2. Authentication: turn on Google, Email/Password, and Anonymous (for races). In its settings add the domain of your site to the authorised domains.
 3. Realtime Database: create one in locked mode. Then paste `database.rules.json` into its Rules tab and publish.
-4. Project settings, Your apps: add a web app. Copy the values it shows into `cloud/config.json`, in the form of `config.example.json`. `privacy` is the address of your own privacy page.
+4. Project settings, Your apps: add a web app. Copy the values it shows into `cloud/config.json`, in the form of `config.example.json`. `privacy` is the address of your own privacy page. `wipe` can stay empty. If the site around the game keeps more under the same account, it is the address of a JavaScript module there: its default export `async (uid, db)` gives the places in the database to empty, as `{ place: null }`, when a player deletes the account in the game.
 5. `node tools/build.js` now also writes `dist/cloud.js`.
 
 These values are not secret (every visitor's browser gets them), but `config.json` stays out of git so that copies of this project do not write to your board. Never put a service account key in this project: nothing here needs one.

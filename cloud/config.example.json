@@ -4,5 +4,6 @@
   "projectId": "your-project",
   "databaseURL": "https://your-project-default-rtdb.firebaseio.com",
   "appId": "...",
-  "privacy": "https://your-site.example/privacy/"
+  "privacy": "https://your-site.example/privacy/",
+  "wipe": ""
 }

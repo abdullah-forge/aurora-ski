@@ -16,7 +16,7 @@ const yes = async (name, ...a) => { const r = await call(...a); check(name, r.ok
   }; setTimeout(() => { console.log('FAIL too slow'); stop(1); }, 55000);
   if (await fetch(B).then(() => true, () => false)) { console.log(`Port ${port} is in use: give another one`); stop(1); }
   for (let i = 0; i < 80; i++) { try { await fetch(B + `.json?${NS}`); break; } catch { await new Promise(r => setTimeout(r, 250)); } }
-  const put = await fetch(`${B}.settings/rules.json?${NS}`, { method: 'PUT', headers: { authorization: 'Bearer owner' }, body: fs.readFileSync(path.join(__dirname, '../cloud/database.rules.json'), 'utf8') }); check('the rules load', put.ok, await put.text());
+  const put = await fetch(`${B}.settings/rules.json?${NS}`, { method: 'PUT', headers: { authorization: 'Bearer owner' }, body: fs.readFileSync(process.env.RULES || path.join(__dirname, '../cloud/database.rules.json'), 'utf8') }); check('the rules load', put.ok, await put.text());
   const D = Math.floor(Date.now() / 864e5), top = "&orderBy=%22s%22&limitToLast=20", ann = { n: 'Ann', s: 900 };
   await yes('a player writes a run for today', 'PUT', `day/${D}/ann`, ann, 'ann'); await yes('a better run replaces it', 'PUT', `day/${D}/ann`, { n: 'Ann', s: 1200 }, 'ann');
   await no('a worse run', 'PUT', `day/${D}/ann`, { n: 'Ann', s: 500 }, 'ann'); await yes('the same run with a new name', 'PUT', `day/${D}/ann`, { n: 'Ann B', s: 1200 }, 'ann');

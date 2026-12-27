@@ -27,14 +27,14 @@ const Cloud = (() => {
 
   // --- who is it
   const ready = () => F ||= Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js')]).then(([A, B]) => new Promise(ok => { auth = B.getAuth(A.initializeApp(C)); const stop = B.onAuthStateChanged(auth, async u => { me = u; stop(); ok(B); }); })).catch(e => { F = null; throw e; });
-  const note = () => { load(); save.on = me ? 1 : 0; if (me) save.who = me.uid; store(); };
+  const note = () => { load(); if (me && save.who && save.who !== me.uid) save = { mute: save.mute, pads: save.pads, set: save.set, knows: save.knows, day: 0, best: 0, runs: [], top: 0, sea: 0, met: [] }; save.on = me ? 1 : 0; if (me) save.who = me.uid; store(); };   // somebody else used this device before: their progress is not yours
   async function entered(u) {                          // signed in just now
-    me = u; load(); if (save.who && save.who !== u.uid) save = { mute: save.mute, pads: save.pads, set: save.set, knows: save.knows, day: 0, best: 0, runs: [], top: 0, sea: 0, met: [] }; store(); note();   // somebody else used this device before: their progress is not yours
+    me = u; note();
     const mine = await db('users/' + u.uid); name = mine?.n || ''; view = name ? '' : 'name'; if (name) await sync(); if (state === 'title') screen();
   }
   // Progress goes both ways: the best of this device and of the account. The database refuses a worse score, so what is there is read first
   async function sync() {
-    await ready(); if (!me) { note(); return; }
+    await ready(); note(); if (!me) return;                // the site around the game can sign people in and out too
     const day = dayNumber(), uid = me.uid, [mine, today] = await Promise.all([db('users/' + uid), db(`day/${day}/${uid}`)]); name = mine?.n || name; if (!name) return;
     load(); save.top = Math.max(save.top, mine?.top || 0, today?.s || 0); save.sea = Math.max(save.sea, mine?.sea || 0); save.sum = Math.max(save.sum, mine?.sum || 0); for (const k of mine?.met || '') if (!save.met.includes(+k)) save.met.push(+k);
     if (today && save.day !== day) { save.day = day; save.best = 0; save.runs = []; } if (save.day === day) save.best = Math.max(save.best, today?.s || 0); store();
@@ -86,7 +86,7 @@ const Cloud = (() => {
       return [el('form', { onsubmit: act(async () => { const n = i.value.trim().replace(/\s+/g, ' '); if (!/^[^<>]{2,20}$/.test(n)) return 'Choose a name of 2 to 20 letters, without < or >.'; await db(`users/${me.uid}`, 'PATCH', { n }); name = n;   // the name stands beside each score, so sync writes the scores of today and ever again
          view = ''; await sync(); return 'Your best runs are on the board now.'; }) }, el('label', {}, 'Name on the board', i), el('p', { className: 'small', style: 'margin:0 0 12px', textContent: 'Everybody can see it, so it does not have to be your real name.' }), el('div', { className: 'btns' }, el('button', { textContent: 'Save name' })))];
     }
-    if (me && view === 'delete') return [el('p', { textContent: 'This removes your account, your name and all your scores from the board. It cannot be undone. What is on this device stays.' }), el('div', { className: 'btns' }, btn('Delete for good', act(wipe)), btn('Keep it', go('')))];
+    if (me && view === 'delete') return [el('p', { textContent: `This removes your account, your name and all your scores from the board${C.wipe ? ', and your likes and projects on this site' : ''}. It cannot be undone. What is on this device stays.` }), el('div', { className: 'btns' }, btn('Delete for good', act(wipe)), btn('Keep it', go('')))];
     if (me) return [el('p', {}, 'You are on the board as ', el('b', { className: 'name', textContent: name }), 'Your seasons, friends and best runs follow you to every device you sign in on.'), el('div', { className: 'btns' }, btn('Change name', go('name')), btn('Sign out', act(async () => { await (await F).signOut(auth); me = null; name = ''; note(); return 'Signed out. Your progress stays on this device.'; })), btn('Delete account', go('delete'), 'plain')), small()];
     if (view === 'email') {
       const mail = el('input', { type: 'email', autocomplete: 'email', required: true }), pass = el('input', { type: 'password', autocomplete: 'current-password', minLength: 8 });
@@ -99,7 +99,7 @@ const Cloud = (() => {
   const welcome = () => view === 'name' ? '' : `Welcome back, ${name}.`;
   async function wipe() {                               // scores first, then the account: afterwards nobody could remove them
     if (Date.now() - new Date(me.metadata.lastSignInTime) > 24e4) { await (await F).signOut(auth); me = null; name = ''; view = ''; note(); return 'Please sign in once more, so we know it is you. Then press Delete account again.'; }
-    const uid = me.uid, mine = await db('users/' + uid), gone = { ['users/' + uid]: null, ['best/' + uid]: null }; for (const d in mine?.days) gone[`day/${d}/${uid}`] = null;
+    const uid = me.uid, mine = await db('users/' + uid), gone = { ['users/' + uid]: null, ['best/' + uid]: null }; for (const d in mine?.days) gone[`day/${d}/${uid}`] = null; if (C.wipe) Object.assign(gone, await (await import(new URL(C.wipe, location))).default(uid, db));   // the site around the game may keep more under the same account
     await db('', 'PATCH', gone); await (await F).deleteUser(me); me = null; name = ''; view = ''; load(); delete save.who; save.on = 0; store(); return 'Your account and your scores are deleted.';
   }
   async function rows() {                               // the upper half: the board itself
@@ -122,7 +122,7 @@ const Cloud = (() => {
       box.setAttribute('aria-labelledby', 'clubT'); box.querySelector('p:last-child').setAttribute('role', 'status'); box.onclose = () => { view = ''; cv.focus(); if (state !== 'play') screen(); }; box.onclick = e => { if (e.target === box) box.close(); }; document.body.append(box);
     }
     shown = ' '; box.showModal(); paint(); hush();
-    ready().then(async () => { if (me && !name) { const mine = await db('users/' + me.uid); name = mine?.n || ''; } if (me && name) await sync(); }).catch(e => { const t = why(e); if (!busy && t !== WORDS['network-request-failed']) tellMe(t); }).then(() => { if (!busy) paint(); });   // the sign-in code comes now, because a browser opens Google's window only right after a press
+    ready().then(async () => { if (me && !name) await entered(me); else if (me) await sync(); }).catch(e => { const t = why(e); if (!busy && t !== WORDS['network-request-failed']) tellMe(t); }).then(() => { if (!busy) paint(); });   // the sign-in code comes now, because a browser opens Google's window only right after a press
   }
   return { kit: { C, SDK, have, el, btn, fresh, dress, name: () => name }, open: async () => { if (!await fresh()) open(); }, google: w => { open(); google(w); }, sync: async () => state === 'title' && (typeof stay === 'undefined' || !stay) && await fresh() || sync().then(() => { if (state === 'title') screen(); }).catch(() => {}) };   // a failed sync is no loss: the next run tries again
 })();
