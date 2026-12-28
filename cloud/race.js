@@ -139,13 +139,13 @@ Cloud.race = (() => {
 .crew i,.club li i.suit{flex:none;width:12px;height:12px;border-radius:2px;border:1px solid #fff9}.club li i.suit{width:16px;height:16px;margin:0 4px}
 .crew .big{position:absolute;left:12px;right:12px;top:30%;text-align:center;font-weight:800;font-size:clamp(40px,13vmin,120px);line-height:1.05;letter-spacing:-.02em;unicode-bidi:plaintext}.crew .big.n{font-size:clamp(110px,34vmin,300px)}
 .crew .low{position:absolute;left:12px;right:12px;bottom:max(24px,env(safe-area-inset-bottom) + 12px);text-align:center;font-size:18px}
-.crew .low.up{bottom:auto;top:max(20vh,150px)}
+.crew .low.up{bottom:auto;top:max(20vh,180px)}
 .crew .tag{position:absolute;left:0;top:0;font-size:14px;white-space:nowrap;will-change:transform;max-width:130px;overflow:hidden;text-overflow:ellipsis;border-bottom:3px solid}
 .crew dialog{pointer-events:auto;top:34%;margin:0 auto;text-align:center}.crew dialog p{margin:0 0 12px}
-@media(max-height:420px){.crew ul{right:auto;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 154px);width:190px;font-size:13px;line-height:18px}}
+@media(max-height:420px){.crew ul{right:auto;left:max(14px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 160px);width:200px;font-size:13px;line-height:18px}}
 #crew ol{margin-top:12px}@media(min-width:600px){#crew ol{grid-row:2/4}}
 @media(min-height:421px){.racing #tip{top:max(36vh,206px)}}.racing:has(.big:not(:empty)) #tip{visibility:hidden}
-@media(max-width:599px) and (min-height:421px){.crew ul{top:calc(max(12px,env(safe-area-inset-top)) + 156px);width:170px}.racing #tip,.crew .low.up{top:max(36vh,env(safe-area-inset-top) + 308px)}}
+@media(max-width:599px) and (min-height:421px){.crew ul{top:calc(max(12px,env(safe-area-inset-top)) + 164px);width:170px}.racing #tip,.crew .low.up{top:max(36vh,env(safe-area-inset-top) + 308px)}}
 .club .code{display:block;font-size:46px;font-weight:800;line-height:1.1;letter-spacing:.1em;margin:0 0 10px;-webkit-user-select:text;user-select:text}.club .who input.up{text-transform:uppercase;letter-spacing:.1em;font-weight:700}
 @media(prefers-reduced-motion:no-preference){.crew .big:not(:empty){animation:rise .2s var(--out)}}`;
   let styled = false; const style = () => { if (!styled) document.head.append(el('style', { textContent: CSS })); styled = true; };

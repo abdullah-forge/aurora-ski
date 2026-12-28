@@ -54,6 +54,15 @@ float cliff(float x, float z, float e){ if(e<140.) return 0.; float a=172.+26.*s
 float land(float x, float z, vec3 r){ float u=z-r.y, e=abs(u)-r.z, X=x+org.x;
  return r.x+(u<0.?62.*smoothstep(12.,300.,e)+cliff(X,z,e)-200.*smoothstep(420.,1000.,e):16.*smoothstep(12.,80.,e)-330.*smoothstep(70.,760.,e))+5.*smoothstep(10.,26.,e)+smoothstep(20.,190.,e)*(15.*sin(X*.011+z*.017)+11.*sin(z*.023-X*.0073+1.3)+5.*sin(X*.031+2.*sin(z*.019))); }
 `;
+// ice and drops on glass and on the panels of the interface
+const ICE = `float frost(vec2 p,float d,float a){   // ice flowers: needles that grow in from the edge, long and short ones, with side branches
+ float h=0.; if(d>a*1.45) return h; for(int i=0;i<3;i++){ float k=float(i), s=p.x*(5.+k*9.)+k*3.7+d*(k-.8)*9., c=floor(s), n=texture(noiseT,vec2(c*.137+k*.3,.21)).r, l=a*(.35+1.1*n*n)*(1.-k*.22), x=abs(fract(s)-.5+(n-.5)*d*3.), t=d/l; if(t>1.) continue;
+  float b=abs(fract(d*(34.+k*20.)-x*2.6)-.5); h=max(h,(1.-t)*(smoothstep(.05,.0,x*(.5+t))+smoothstep(.22,.0,b)*smoothstep(.5*(1.-t),0.,x)*.75)); }
+ return h+.55*smoothstep(a*.34,0.,d+(texture(noiseT,p*3.).r-.5)*a*.4); }
+vec4 wet(vec2 p,float g,float t){   // drops on the glass: they hang, then slide a little. Gives how they bend the light, how solid they are, and their shine
+ vec2 q=p*g; float c=floor(q.x), r=texture(noiseT,vec2(c*.173,.37)).g, w=t*(.25+r)+r*9.; q.y+=floor(w)+smoothstep(.55,1.,fract(w)); vec2 i=floor(q), f=fract(q)-.5; vec4 h=fract(sin(vec4(1,2,3,4)*dot(i,vec2(12.99,78.23))+i.x)*43758.5); f-=(h.xy-.5)*.5; f.y*=.8+.2*step(f.y,0.); float R=.09+.27*h.z*h.z, d=length(f)/R; return d<1.&&h.w>.45?vec4(f/R*d,smoothstep(1.,.75,d),smoothstep(.5,.0,length(f/R-vec2(-.35,.45)))):vec4(0); }
+`, FILM = `vec3 film(vec3 x){ x*=.82; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+`;
 // needles and leaves are cut out of flat cards: K.rg = place on the card, K.b = -1 a fir branch, -2 a bunch of leaves. Above 0 = there is something
 const CUT = `float cut(){ float u=abs(K.r), v=K.g; if(K.b>-1.5){ float a=abs(fract(v*7.-u*2.4)-.5)*2., t=abs(fract(u*13.-a*1.1)-.5)*2.; return min(max(max(t-.12-.8*a,.2-a),(.06-u)*9.),((1.-v*.9)*min(1.,v*4.+.3)-u)*5.); }
  vec2 q=(K.rg+1.)*4.1+V*9., id=floor(q); vec2 h=fract(sin(vec2(dot(id,vec2(127.1,311.7)),dot(id,vec2(269.5,183.3))))*43758.5453); q=fract(q)-.5-(h-.5)*.24; float c=cos(h.x*6.3),s=sin(h.x*6.3); q=mat2(c,s,-s,c)*q; return min(.4-length(q*vec2(1.,1.7)),1.05-length(K.rg)); }
@@ -193,33 +202,71 @@ void main(){ vec3 v=normalize(P-eye), z=texture(noiseT,vec2(P.z*.007,(U.x+P.y)*.
   up: [FULL, `in vec2 uv; out vec4 o; void main(){ vec2 t=1./vec2(textureSize(tex,0)); vec4 c=vec4(0); for(int i=0;i<4;i++){ float s=i<2?1.:-1., q=(i&1)==0?1.:-1.; c+=texture(tex,uv+t*vec2(s,q)*.5)*2.+texture(tex,uv+t*(i<2?vec2(s*0.+q,0):vec2(0,q))); } o=c/12.; }`],
   // what the season does to the glass in front of you, near its edges: how it bends the picture, ice or shadow, shine. Drawn at half size, it is soft anyway
   glass: [FULL, `in vec2 uv; out vec4 o; uniform vec4 pane;
-float frost(vec2 p,float d,float a){   // ice flowers: needles that grow in from the edge, long and short ones, with side branches
- float h=0.; if(d>a*1.45) return h; for(int i=0;i<3;i++){ float k=float(i), s=p.x*(5.+k*9.)+k*3.7+d*(k-.8)*9., c=floor(s), n=texture(noiseT,vec2(c*.137+k*.3,.21)).r, l=a*(.35+1.1*n*n)*(1.-k*.22), x=abs(fract(s)-.5+(n-.5)*d*3.), t=d/l; if(t>1.) continue;
-  float b=abs(fract(d*(34.+k*20.)-x*2.6)-.5); h=max(h,(1.-t)*(smoothstep(.05,.0,x*(.5+t))+smoothstep(.22,.0,b)*smoothstep(.5*(1.-t),0.,x)*.75)); }
- return h+.55*smoothstep(a*.34,0.,d+(texture(noiseT,p*3.).r-.5)*a*.4); }
-vec4 wet(vec2 p,float g,float t){   // drops on the glass: they hang, then slide a little. Gives how they bend the light, how solid they are, and their shine
- vec2 q=p*g; float c=floor(q.x), r=texture(noiseT,vec2(c*.173,.37)).g, w=t*(.25+r)+r*9.; q.y+=floor(w)+smoothstep(.55,1.,fract(w)); vec2 i=floor(q), f=fract(q)-.5; vec4 h=fract(sin(vec4(1,2,3,4)*dot(i,vec2(12.99,78.23))+i.x)*43758.5); f-=(h.xy-.5)*.5; f.y*=.8+.2*step(f.y,0.); float R=.09+.27*h.z*h.z, d=length(f)/R; return d<1.&&h.w>.45?vec4(f/R*d,smoothstep(1.,.75,d),smoothstep(.5,.0,length(f/R-vec2(-.35,.45)))):vec4(0); }
-void main(){ vec2 q=uv-.5, z=vec2(textureSize(tex,0)), at=vec2(0); z/=min(z.x,z.y); vec2 s=uv*z, b=(.5-abs(q))*z; float e=dot(q,q), ice=0., shine=0., edge=min(b.x,b.y);
+${ICE}void main(){ vec2 q=uv-.5, z=vec2(textureSize(tex,0)), at=vec2(0); z/=min(z.x,z.y); vec2 s=uv*z, b=(.5-abs(q))*z; float e=dot(q,q), ice=0., shine=0., edge=min(b.x,b.y);
  if(pane.x>.01){ float a=pane.x*(.05+.62*e); ice=min(max(frost(s.yx+step(0.,q.x)*3.,b.x,a),frost(s+step(0.,q.y)*7.,b.y,a)),1.); at+=clamp(vec2(dFdx(ice),dFdy(ice))*.01,-.012,.012); }
  if(pane.y>.01&&edge<.3){ vec2 n=texture(noiseT,vec2(uv.x*2.2,uv.y*1.1-T*.21)).rg+texture(noiseT,vec2(uv.x*5.,uv.y*2.3-T*.47)).gb*.5-.75; at+=n*pane.y*smoothstep(.3,.0,edge)*.016; }
  if(pane.z>.01&&edge<.27){ float a=smoothstep(.27,.1,edge)*pane.z; vec4 d=wet(s,8.,T*.3*pane.w); if(d.z<.01) d=wet(s+3.3,19.,0.); at-=d.xy*d.z*a*.035; shine=d.w*d.z*a; ice-=d.z*a*.22*(1.-d.w); }
  o=vec4(at*10.+128./255.,ice*.8+.2,shine); }`],
-  final: [FULL, `in vec2 uv; out vec4 o; uniform sampler2D bloomT, glassT; uniform vec4 veil, pane, sunAt, box; uniform vec2 curve;   // box: a panel of the interface, its middle and half its size; curve: its round corners and how far the frost spreads, all in pixels; behind it the picture is frosted
+  final: [FULL, `in vec2 uv; out vec4 o; uniform sampler2D bloomT, glassT; uniform vec4 veil, pane, sunAt, shade; uniform vec2 area;   // shade: how dark it is behind the words: from the left, the whole height of a narrow screen, along the top, everywhere; area: the size of the page
 vec4 pic(vec2 u){ return textureLod(tex,u,0.); }   // without looking for a smaller copy, so a branch that is not needed costs nothing
 vec3 px(vec2 u){ vec3 c=pic(u).rgb; return c/(1.+max(c.r,max(c.g,c.b))); }
-vec3 film(vec3 x){ x*=.82; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-void main(){ vec2 q=uv-.5, z=vec2(textureSize(tex,0)), at=uv; z/=min(z.x,z.y); float e=dot(q,q), ice=0., shine=0.; vec3 c; if(box.z>0.){ vec2 b=abs(gl_FragCoord.xy-box.xy)-box.zw+curve.x; if(length(max(b,0.))+min(max(b.x,b.y),0.)>curve.x) discard; }
+${FILM}void main(){ vec2 q=uv-.5, z=vec2(textureSize(tex,0)), at=uv; z/=min(z.x,z.y); float e=dot(q,q), ice=0., shine=0.; vec3 c;
  if(pane.x+pane.y+pane.z>.01){ vec4 g=texture(glassT,uv); at+=(g.xy-128./255.)*.1; ice=(g.z-.2)*1.25; shine=g.w; }
  c=pic(at).rgb; if(pane.y>.01){ vec2 a=(.5-abs(q))*z, h=q*pane.y*smoothstep(.3,0.,min(a.x,a.y))*.012; if(dot(h,h)>0.){ c.r=pic(at+h).r; c.b=pic(at-h).b; } }   // hot air does not bend every colour the same
- if(box.z>0.){ vec3 m=vec3(0); for(int i=0;i<14;i++){ float r=sqrt((float(i)+.5)/14.)*curve.y, w=float(i)*2.4; m+=px(at+r*vec2(cos(w),sin(w))/vec2(textureSize(tex,0))); } m/=14.; c=m/max(1.-max(m.r,max(m.g,m.b)),.02); c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.3),0.); }
- else if(aa>.5&&distance(at,uv)<1e-5){ const vec3 k=vec3(.3,.59,.11); vec2 t=1./vec2(textureSize(tex,0)); float g=dot(px(uv),k), a=dot(px(uv-t),k), b=dot(px(uv+t*vec2(1,-1)),k), i=dot(px(uv+t*vec2(-1,1)),k), f=dot(px(uv+t),k), lo=min(g,min(min(a,b),min(i,f))), hi=max(g,max(max(a,b),max(i,f)));   // smooth the steps along edges where the chip took few samples
+ if(aa>.5&&distance(at,uv)<1e-5){ const vec3 k=vec3(.3,.59,.11); vec2 t=1./vec2(textureSize(tex,0)); float g=dot(px(uv),k), a=dot(px(uv-t),k), b=dot(px(uv+t*vec2(1,-1)),k), i=dot(px(uv+t*vec2(-1,1)),k), f=dot(px(uv+t),k), lo=min(g,min(min(a,b),min(i,f))), hi=max(g,max(max(a,b),max(i,f)));   // smooth the steps along edges where the chip took few samples
   if(hi-lo>max(.04,hi*.12)){ vec2 d=vec2(i+f-a-b,a+i-b-f); d=clamp(d/(min(abs(d.x),abs(d.y))+(a+b+i+f)*.03+.008),-8.,8.)*t; vec3 A=.5*(px(uv-d/6.)+px(uv+d/6.)), B=A*.5+.25*(px(uv-d*.5)+px(uv+d*.5)); float l=dot(B,k); A=l<lo||l>hi?A:B; c=A/max(1.-max(A.r,max(A.g,A.b)),.02); } }
  if(veil.z>.01){ float j=fract(sin(dot(uv,vec2(127.1,311.7)))*43758.5); for(int i=0;i<7;i++) c+=pic(uv-q*e*veil.z*(float(i)+j)*.015).rgb; c*=.125; }   // the booster smears the edges
- c+=texture(bloomT,at).rgb*.38+shine*(.25+glow*.4); if(sunAt.z>.01) c+=sunAt.z*vec3(1.,.78,.42)*exp(-dot((uv-sunAt.xy)*z,(uv-sunAt.xy)*z)*5.); c=ice>0.?mix(c,vec3(.62,.78,1.)*(.35+dot(c,vec3(.33))*.5+glow*.3),ice*.8):c*(1.+ice); c*=1.-e*.62; c=mix(c,dread,clamp(veil.x+veil.w*smoothstep(.12,.55,e+(texture(noiseT,uv*.7+vec2(T*.09,T*.05)).r-.5)*.25),0.,1.)); c=film(c); c=pow(c,vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.32); c*=1.-veil.y; o=vec4(c+(texture(noiseT,gl_FragCoord.xy/128.).a-.5)/170.,1.); }`],
+ c+=texture(bloomT,at).rgb*.38+shine*(.25+glow*.4); if(sunAt.z>.01) c+=sunAt.z*vec3(1.,.78,.42)*exp(-dot((uv-sunAt.xy)*z,(uv-sunAt.xy)*z)*5.); c=ice>0.?mix(c,vec3(.62,.78,1.)*(.35+dot(c,vec3(.33))*.5+glow*.3),ice*.8):c*(1.+ice); c*=1.-e*.62; c=mix(c,dread,clamp(veil.x+veil.w*smoothstep(.12,.55,e+(texture(noiseT,uv*.7+vec2(T*.09,T*.05)).r-.5)*.25),0.,1.)); c=film(c); c=pow(c,vec3(1./2.2)); c=mix(c,c*c*(3.-2.*c),.32); c*=1.-veil.y; q=vec2(uv.x,1.-uv.y); c=mix(vec3(.02,.043,.09),c,(1.-shade.x*(1.-smoothstep(.18,.8,q.x)))*(1.-shade.y*(1.-.65*smoothstep(.6,1.,q.y)))*(1.-shade.z*max(1.-q.y*area.y/120.,0.))*(1.-shade.w)); o=vec4(c+(texture(noiseT,gl_FragCoord.xy/128.).a-.5)/170.,1.); }`],
+  stick: [FULL, 'out vec4 o; uniform vec2 off; void main(){ o=texelFetch(tex,ivec2(gl_FragCoord.xy+off),0); }'],   // lays a finished panel on the picture
   // from the size the scene was drawn at to the real pixels of the screen: each pixel moves away from its four neighbours, as far as that makes no new brightest or darkest one (the idea of AMD's RCAS). A lone bright grain, unlike all four, is left as it is (n)
   sharp: [FULL, `in vec2 uv; out vec4 o; void main(){ vec2 t=1./vec2(textureSize(tex,0)), s=vec2(t.x,0), u=vec2(0,t.y); vec3 c=texture(tex,uv).rgb, a=texture(tex,uv-s).rgb, b=texture(tex,uv+s).rgb, d=texture(tex,uv-u).rgb, e=texture(tex,uv+u).rgb, lo=min(min(a,b),min(d,e)), hi=max(max(a,b),max(d,e)), k=max(-min(lo,c)/(4.*hi+.001),(1.-max(hi,c))/(4.*lo-4.001)); float n=abs(dot((a+b+d+e)*.25-c,vec3(.33)))/(dot(max(hi,c)-min(lo,c),vec3(.33))+.004), l=clamp(max(k.r,max(k.g,k.b)),-.18,0.)*(1.-n*n); o=vec4((l*(a+b+d+e)+c)/(4.*l+1.),1.); }`],
 };
 SHADERS.trail[1] = SHADERS.curtain[1]; SHADERS.shore = ['snow', '#define SHORE\n' + SHADERS.snow[1]];   // only the strip beside the lake ends where the water begins: cutting is slow
+// The panels of the interface, drawn at the screen's own pixels: a worn metal plate with a raised frame, scratches, light from where the sun stands and a soft shadow around it, and what the season leaves on it. Lengths are in css pixels, from the bottom left.
+// box: middle and half size, or nothing for the edge of the screen itself; how: round corners, 1 for the pale main button, how much of it is there; year: how much it is winter, spring, summer, autumn
+SHADERS.panel = [FULL, `in vec2 uv; out vec4 o; uniform vec4 box, year; uniform vec3 how; uniform vec2 area, off; uniform float frostAmount, wetness, dustBleed, px, alive;
+${ICE}${FILM}float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float knot(vec2 i,vec2 f){ float a=6.2832*hash(i); return dot(vec2(cos(a),sin(a)),f); }
+float perlin(vec2 p){ vec2 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.), e=vec2(1,0); return mix(mix(knot(i,f),knot(i+e,f-e),u.x),mix(knot(i+e.yx,f-e.yx),knot(i+1.,f-1.),u.x),u.y); }
+vec4 grain(vec2 p){ return textureLod(noiseT,p,0.); }
+vec3 scene(vec2 u){ return film(min(textureLod(tex,clamp(u,.002,.998),0.).rgb,vec3(6))); }
+float inside(vec2 p){ if(box.z<=0.){ p=min(p,area-p); return min(p.x,p.y); } vec2 q=abs(p-box.xy)-box.zw+how.x; return how.x-length(max(q,0.))-min(max(q.x,q.y),0.); }   // how far a place is inside the frame
+void coat(vec3 c,float a){ o=mix(o,vec4(c,1.),clamp(a,0.,1.)); }
+void main(){ vec2 P=(gl_FragCoord.xy+off)/px, b=min(P,area-P), p; bool slab=box.z>0.; float small=min(1.,min(area.x,area.y)/700.), reach=slab?9.:30.*small, pull=1.2-.5*smoothstep(0.,260.,min(b.x,b.y));   // what comes in from the edges of the screen is strongest there
+ o=vec4(0); if(!slab&&min(b.x,b.y)>reach*1.9) return;
+ if(slab) P.x+=year.z*alive*sin(P.y*.21+T*3.1)*sin(P.y*.057-T*1.7)*.7;   // hot air
+ float d=inside(P), n=perlin(P*.055)+.55*perlin(P*.13+7.)+.3*perlin(P*.31+3.), fine=grain(P*.021).a, soft=.6/px, on=slab?smoothstep(-soft,soft,d):0.; p=P-box.xy; vec2 at=p/max(box.zw,vec2(1.)), e=vec2(1.,0.)*.5;
+ vec2 out2=-vec2(inside(P+e)-inside(P-e),inside(P+e.yx)-inside(P-e.yx)); if(dot(out2,out2)>0.) out2=normalize(out2);
+ #define SEEP(k,r) (smoothstep(0.,.45,(k)*pull*1.25-d/(r)+n*.75)*smoothstep(0.,.12,k))
+ vec4 M=texture(noiseT,P*.0031), M2=texture(noiseT,P*.013); vec3 sun=SUN/max(max(SUN.r,max(SUN.g,SUN.b)),.001), L=normalize(vec3(dot(moon,camR),dot(moon,camU)+.25,.75)), c; float core=smoothstep(5.,14.,d), lip=smoothstep(4.4,3.,d);
+ if(slab){ // the plate
+  float cut=0., rough=clamp(.3+.5*M.g+.25*(M2.b-.5)-.3*wetness*year.y+.2*year.z,.12,.95); for(int i=0;i<4;i++){ float k=float(i), a=.35+k*2.1; vec2 s=mat2(cos(a),sin(a),-sin(a),cos(a))*P; s.y=s.y*.075+k*.4+s.x*.0008*k; float r=hash(vec2(floor(s.y),k)); cut+=smoothstep(.07,.02,abs(fract(s.y)-.15-.7*r))*smoothstep(.5,.66,grain(vec2(s.x*.0024+r*5.,r)).g)*(.35+.65*r); }   // fine scratches in four directions
+  float brush=grain(vec2(P.x+P.y*.04,P.y-P.x*.04)*vec2(.0012,.017)).b-.5; vec3 N=normalize(vec3(out2*(smoothstep(1.7,.4,d)-smoothstep(2.6,3.4,d)*smoothstep(4.6,3.6,d)*.9)*1.1+vec2(0,brush*.1)+(M2.rg-.5)*.2,1.)), H=normalize(L+normalize(vec3((.5-P/area)*1.1,1.2)));
+  vec3 base=mat4x3(.017,.027,.044, .012,.026,.024, .044,.034,.023, .044,.024,.010)*year; float old=smoothstep(.5,.72,M.b+n*.12); base=mix(base,vec3(.011,.036,.028),year.w*old*.75); base=mix(base,vec3(.19,.155,.11),year.z*(old*.5+.5*lip)*(1.-core));   // tarnish on bronze; paint the sun has bleached
+  base*=.62+.9*M2.r*M.r+.35*M2.g+brush*.22; if(how.y>0.) base=mix(vec3(.74,.79,.84)*(.93+.1*M2.r+.05*brush),base*1.6,smoothstep(.1,.25,(1.6-d)*.28+n*.5+(M2.g-.5)*.6)*smoothstep(4.,1.,d));   // the pale one: enamel, chipped at its edge
+  float lit=max(dot(N,L),0.), spec=pow(max(dot(N,H),0.),mix(110.,7.,rough))*mix(1.5,.12,rough); vec2 u=P/area; vec3 back=vec3(0); for(int i=0;i<6;i++){ float w=float(i)*2.4, r=4.+float(i)*2.5; back+=scene(u+(N.xy*30.+r*vec2(cos(w),sin(w)))/area)/6.; }
+  spec+=year.z*mix(.16,.6,lip)*exp(-pow(dot(p,vec2(.8,.6))/(box.z+box.w)-.3-.12*sin(T*.3)*alive,2.)*60.);   // low sun that glides over the metal
+  c=base*(.5+.95*lit*mix(vec3(1),sun,.45))*(1.+lip*(1.4-how.y*1.3))+back*mix(.1,.03,rough)*(1.+lip*2.)*(1.-how.y*.8)*(1.-.6*core)+sun*(spec*mix(.06,.75,1.-core)+cut*mix(.022,.05,1.-core)*(1.+spec*3.))*(1.-how.y*.6)-cut*how.y*.12;
+  c*=mix(1.,smoothstep(3.6,9.,d)*.45+.55,1.-lip); if(how.y<.5){ float l=dot(c,vec3(.3,.59,.11))+1e-4; c*=mix(1.,.038*(1.-exp(-l/.038))/l,core); }   // the frame throws a shadow on the plate; the middle, where the words are, stays dark
+  o=vec4(c,1.)*on; float under=inside(P+vec2(0,3.5)); o.a=max(on,.62*exp(-max(-under,0.)*.3)*smoothstep(-13.,-9.,under)); }
+ float hold=slab?(1.-.85*core)*smoothstep(-3.6,-1.2,d+n*2.):1., low=slab?max(-at.y,0.):1.-min(P.y/reach*.4,1.), rim=d+n*2.; vec2 u=P/area;
+ // winter: needles that grow inward and bend what is behind them, rime on the frame, snow caught on its top
+ if(frostAmount>.01&&slab){ vec2 q=box.zw-abs(p); float cap=smoothstep(.2,.9,out2.y)*smoothstep(.4,.9,at.y), a=frostAmount*pull*(.15+.09*M.g), ice=d>0.?min(max(frost(vec2(P.y,P.x)/80.+step(0.,p.x)*3.,q.x/80.,a),frost(P/80.+step(0.,p.y)*7.,q.y/80.,a)),1.)*(1.-.9*core):0.;
+  vec2 w=vec2(dFdx(ice),dFdy(ice)); float r=smoothstep(.1,.6,frostAmount*(pull*.75+cap*.7)+n*.75+M.r*.5-.62-abs(rim-1.4+cap*1.6)/(3.+2.6*cap)+(fine-.5)*.55)*smoothstep(-3.4-2.*cap,-1.4,rim);
+  coat(scene(u+clamp(w*.06,-.02,.02)+out2*9./area)*vec3(.6,.8,1.)+vec3(.04,.07,.11),ice*.6); coat(vec3(.6,.78,.98)*(.7+clamp(dot(w,L.xy)*3.,-.5,.6)),ice*.5); coat(vec3(.6,.72,.9)*(.5+.5*fine+.35*clamp(dot(out2,L.xy)+n*.5,-1.,1.)),r); }
+ // summer: dust the wind lays along the frame. Spring: pollen. Autumn: dried mud
+ if(dustBleed>.01){ float wind=grain(vec2(P.x*.0016-T*.0011*alive,P.y*.011)).r-.5, a=SEEP(dustBleed*(slab?1.:year.z+year.w)*(.62+low*.45+wind*.9-year.z*float(slab)*(.42-.35*max(-out2.x,0.)-.7*wind)),slab?7.:reach)*hold; vec3 k=mat4x3(.4,.45,.5, .46,.42,.05, .34,.225,.115, .10,.06,.03)*year; coat(k*(.75+.45*fine),a*(year.y>.5?.7*step(.7,fine+a*.1):(slab?.2+.4*smoothstep(6.5,4.,abs(d-4.5)):.16+.2*low)+.32*smoothstep(.35,.85,fine))); }
+ // spring: moss from below
+ if(year.y>.02&&slab){ float m=smoothstep(.0,.3,year.y*wetness*(.25+.75*low*low)*pull-max(d-1.,-d-1.)/5.5+n*.8-.15)*(1.-core)*smoothstep(.1,.6,year.y), s=grain(P*.034).g; coat(mix(vec3(.012,.03,.006),vec3(.1,.17,.025),s*s*(.7+.5*fine))*(.7+.5*clamp(dot(out2,L.xy)+.4,0.,1.2)),m); }
+ // autumn: thrown mud, water that runs down, a leaf or two
+ if(year.w>.02){ float x=P.x*.12, i=floor(x), h=hash(vec2(i,3)), run=slab?(1.-at.y)*box.w:area.y-P.y, wet1=smoothstep(.2,.05,abs(fract(x)-.5+.12*sin(P.y*.2+i)))*step(h,.45*year.w)*smoothstep(1.,.3,run/((slab?box.w*1.5:70.*small)*(.4+h*2.)))*step(0.,d); if(slab||P.y>area.y*.5) coat(mix(vec3(.012,.013,.015),sun*.35,smoothstep(.12,.02,abs(fract(x)-.42))*.35),wet1*.55*hold);
+  vec2 v=P+vec2(perlin(P*.17+3.),perlin(P*.17+9.))*5.; float m=perlin(v*vec2(.045,.038)+20.)*1.25+perlin(v*.11+31.)*.5-.42+.3*year.w*pull*(.75+.5*low)-max(d,0.)/(slab?30.:reach*2.2);   // splashes with torn edges, and drops that flew further
+  for(int j=0;j<2;j++){ float g=j==0?19.:9.; vec2 q=v/g+float(j)*5.3, c0=floor(q); vec4 r=fract(sin(vec4(1,2,3,4)*dot(c0,vec2(12.99,78.23))+c0.x)*43758.5); vec2 f=q-c0-.5-(r.xy-.5)*.5; if(r.w<.36*year.w*pull*(.5+low)-max(d,0.)/(slab?70.:reach*4.)) m=max(m,(.1+.25*r.z*r.z-length(f*vec2(1.,.8)))*1.4); }
+  if(slab||low>0.){ float s=clamp(m*5.,0.,1.); coat(mix(vec3(.028,.016,.008),vec3(.10,.058,.028),M2.b*.8+.3*fine)*(.75+.7*s*(1.-s)*4.*clamp(dot(out2,L.xy)+.6,0.,1.))+sun*.16*smoothstep(.78,.9,M2.r+n*.15)*s,smoothstep(0.,.05,m)*(slab?mix(.95,.3,core)*smoothstep(-2.5,-1.,d):.9)*smoothstep(.1,.5,year.w)); }
+  if(slab) for(int j=0;j<2;j++){ vec2 h=vec2(hash(floor(box.zw)+float(j)),hash(floor(box.wz)+float(j)+9.)); if(h.y>.35+.4*step(60.,box.z)) continue; float a=h.x*6.3+float(j), z=6.+h.y*8.; vec2 q=(p-vec2((h.x*1.7-.85)*box.z,j==0?2.-box.w:box.w-1.))/z/max(year.w,.2); q=mat2(cos(a),sin(a),-sin(a),cos(a))*q; float l=.46*(1.-q.x*q.x)*(1.+.22*cos(q.x*15.))-abs(q.y); o.rgb*=1.-.5*smoothstep(-.35,.1,l)*on; coat(mix(vec3(.5,.24,.025),vec3(.36,.05,.012),fract(h.x*7.))*(.6+.6*fine+.5*q.y)*(1.-.5*smoothstep(.07,.02,abs(q.y))),smoothstep(0.,.12,l)*year.w); } }
+ // spring dew, winter breath and autumn rain: drops that carry the picture upside down
+ if(wetness>.01&&slab){ float a=clamp(wetness*pull*1.35-d/15.+n*.35+low*.25,0.,1.)*hold*on, s=T*.12*alive*year.w; vec4 k=wet(P,.1,s); if(k.z<.01) k=wet(P+3.3,.21,0.); k.zw*=smoothstep(.15,.5,a); o.rgb*=1.-k.z*.35*smoothstep(-.2,.7,k.y); coat(scene(u-k.xy*.035)*.8+.015+.05*k.y,k.z*.72); o.rgb+=(k.w*k.z*.85+pow(k.z*length(k.xy),6.)*.08)*sun*o.a; }
+ o.rgb=pow(max(o.rgb/max(o.a,.001),0.),vec3(1./2.2))*o.a; if(on>0.) o.rgb+=(grain(gl_FragCoord.xy/128.).a-.5)/170.*o.a; o*=how.z; }`];   // the last one: programs() leaves it for later
 
 // --- small WebGL helpers
 let G = {}, P3 = {}, mesh = {}, tex3 = {}, view = null, level = 0;
@@ -230,10 +277,14 @@ function programs() {
     const id = gl.createProgram(); for (const [kind, code] of [[gl.VERTEX_SHADER, SHADERS[vs] ? SHADERS[vs][0] : vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(kind); gl.shaderSource(o, HEAD + code); gl.compileShader(o); gl.attachShader(id, o); }
     gl.linkProgram(id); return [name, id];
   });
-  for (const [name, id] of made) {
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(name + ': ' + gl.getProgramInfoLog(id) + gl.getAttachedShaders(id).map(s => gl.getShaderInfoLog(s)));
-    const u = []; for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(id, i); u.push([a.name, a.type, gl.getUniformLocation(id, a.name)]); } P3[name] = { id, u };
-  }
+  late = made.pop()[1]; delete P3.panel; for (const [name, id] of made) learnProgram(name, id);
+}
+// The panels' shader is the longest. The game does not wait for it: until it is ready the page draws plain panels
+let late = null; const lit = () => document.body.classList.toggle('lit', !!(P3.panel && LEVELS[level].ms));
+function ready() { const x = gl.getExtension('KHR_parallel_shader_compile'); if (!late || x && !gl.getProgramParameter(late, x.COMPLETION_STATUS_KHR)) return; learnProgram('panel', late); late = null; creep.shade = null; lit(); }
+function learnProgram(name, id) {
+  if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw Error(name + ': ' + gl.getProgramInfoLog(id) + gl.getAttachedShaders(id).map(s => gl.getShaderInfoLog(s)));
+  const u = []; for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(id, i); u.push([a.name, a.type, gl.getUniformLocation(id, a.name)]); } P3[name] = { id, u };
 }
 function use(name, own) {
   const p = P3[name]; gl.useProgram(p.id);
@@ -348,6 +399,12 @@ function boot() {                                       // builds everything on 
   mesh.tops = []; for (let i = 20; i < 340; i += 16) { let k = 0; for (let j = i * 61; j < (i + 16) * 61; j++) if (j % 61 < 14 && (pd[j * 6 + 1] > pd[k * 6 + 1] || !k)) k = j; mesh.tops.push([pd[k * 6], pd[k * 6 + 1] - 30, pd[k * 6 + 2]]); }   // the tops of the hills across the lake, for lightning: a bolt on the high summits would stay above the screen
   mesh.snow.dry = dry; view = null;
 }
+// What the season leaves on the interface: one set of numbers for all its panels. They follow the season slowly, so frost, water or dust creeps over the frames and melts away again
+const SEEP = { frostAmount: [1, 0, 0, 0], wetness: [.3, 1, 0, .85], dustBleed: [0, .45, 1, .25] }, creep = {};
+function seep(sea, near, dt) {
+  const q = 1 - Math.exp(-dt * .35), year = [0, 1, 2, 3].map(i => +(i === sea)); creep.year = creep.year ? creep.year.map((v, i) => lerp(v, year[i], q)) : year;
+  for (const k in SEEP) creep[k] = lerp(creep[k] || 0, SEEP[k][sea] * (.75 + .25 * near), q); return creep;   // more of it when the danger is near
+}
 function targets(W, H) {                                  // off-screen pictures: the scene, its shadows, and five smaller ones for the glow
   if (gl.isContextLost()) return; if (view) { for (const t of view.kill) t(); } const kill = [], L = LEVELS[level], d = Math.min(2, devicePixelRatio || 1) * L.px, fit = (v, k) => Math.max(2, Math.round(v * k)), real = Math.min(3, 2 * d, devicePixelRatio || 1), w = W || fit(canvas.clientWidth, d), h = H || fit(canvas.clientHeight, d); canvas.width = W || fit(canvas.clientWidth, real); canvas.height = H || fit(canvas.clientHeight, real);   // the canvas has the screen's own pixels, the scene inside it fewer
   const hdr = !!gl.getExtension('EXT_color_buffer_float'), fmt = hdr ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
@@ -356,7 +413,8 @@ function targets(W, H) {                                  // off-screen pictures
   gl.bindFramebuffer(gl.FRAMEBUFFER, main); for (const [r, f, a] of [[col, fmt[0], gl.COLOR_ATTACHMENT0], [dep, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, ms, f, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, a, gl.RENDERBUFFER, r); } kill.push(() => { gl.deleteFramebuffer(main); gl.deleteRenderbuffer(col); gl.deleteRenderbuffer(dep); });
   const shadeT = texture(2, L.shade, L.shade, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null), shadeF = gl.createFramebuffer(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.bindFramebuffer(gl.FRAMEBUFFER, shadeF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shadeT, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); kill.push(() => { gl.deleteTexture(shadeT); gl.deleteFramebuffer(shadeF); });
   const glowP = []; for (let i = 1; i <= 5; i++) glowP.push(pic(Math.max(1, w >> i), Math.max(1, h >> i))); const mir = pic(w >> 1 || 1, h >> 1 || 1), glass = pic(w >> 1 || 1, h >> 1 || 1, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]), md = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, md); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, mir.w, mir.h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, md); kill.push(() => gl.deleteRenderbuffer(md));   // what the lake shows
-  view = { w, h, out: w < canvas.width && pic(w, h, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]), flat, main, shadeT, shadeF, glowP, mir, glass, kill, size: L.shade };
+  if (!W) lit();                                          // lit: the panels are drawn here; without it the page draws plain ones
+  view = { w, h, W: canvas.clientWidth, H: canvas.clientHeight, desk: !W && L.ms && pic(canvas.width + 96, canvas.height + 96, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]), out: w < canvas.width && pic(w, h, [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE]), flat, main, shadeT, shadeF, glowP, mir, glass, kill, size: L.shade };
 }
 
 // --- what stands beside the run, worked out once per 60-unit slice
@@ -571,9 +629,21 @@ function render(s) {
   const pass = (name, from, to, own) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null); gl.viewport(0, 0, to ? to.w : canvas.width, to ? to.h : canvas.height); bind(4, from.t); use(name, own); paintShape(mesh.none); }, b = view.glowP;
   pass('down', view.flat, b[0], { first: 1 }); for (let i = 1; i < 5; i++) pass('down', b[i - 1], b[i], { first: 0 }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 4; i > 0; i--) pass('up', b[i], b[i - 1]); gl.disable(gl.BLEND);
   const hot = s.whole || LEVELS[level].ms < 1 ? [0, 0, 0, 0] : [[(tall ? .35 : .75) + n1 * .5, 0, 0, 0], [0, 0, n1, .16], [0, s.calm ? 0 : .35 + n1 * .65, 0, 0], [0, 0, .75 + n1 * .25, 0]][sea]; cam.pane = cam.pane && !s.whole ? cam.pane.map((v, i) => lerp(v, hot[i], 1 - Math.exp(-dt * .9))) : hot; const face = dot(MOON, F);   // frost (less on a narrow screen, which has no room for it), hot air, rain on the glass, sunlight from the side
-  const white = s.over > 0 ? Math.min(1, s.over * 3.2) * (1 - ss(.5, 1.7, s.over)) : 0, pane = [...cam.pane.slice(0, 3), s.calm ? 0 : 1]; if (pane[0] + pane[1] + pane[2] > .01) pass('glass', view.flat, view.glass, { pane }); bind(8, view.glass.t); bind(5, b[0].t); const last = { veil: [white, s.fade || 0, s.calm || s.title ? 0 : cam.rush, s.over > 0 ? 0 : n1 * .9], pane, sunAt: [.5 + dot(MOON, R) / face / tx / 2, .5 + dot(MOON, V) / face / ty / 2, face > .1 ? cam.pane[3] : 0, 0] }; pass('final', view.flat, view.out, { ...last, box: [0, 0, 0, 0], curve: [0, 0] });
-  if (LEVELS[level].ms && !s.whole) { gl.enable(gl.SCISSOR_TEST); for (const [box, curve] of s.panes) { gl.scissor(box[0] - box[2], box[1] - box[3], box[2] * 2 + 1, box[3] * 2 + 1); pass('final', view.flat, view.out, { ...last, box, curve }); } gl.disable(gl.SCISSOR_TEST); }   // the frosted glass behind the panels. The browser can do it too (backdrop-filter), but that took a quarter of the frames
+  const white = s.over > 0 ? Math.min(1, s.over * 3.2) * (1 - ss(.5, 1.7, s.over)) : 0, pane = [...cam.pane.slice(0, 3), s.calm ? 0 : 1]; if (pane[0] + pane[1] + pane[2] > .01) pass('glass', view.flat, view.glass, { pane }); bind(8, view.glass.t); bind(5, b[0].t); if (late) ready(); const { W, H } = view, dark = P3.panel && LEVELS[level].ms && !s.whole ? s.shade : [0, 0, 0, 0]; creep.shade = creep.shade && !s.whole ? creep.shade.map((v, i) => lerp(v, dark[i], 1 - Math.exp(-dt * 10))) : dark; pass('final', view.flat, view.out, { area: [W, H], shade: creep.shade, veil: [white, s.fade || 0, s.calm || s.title ? 0 : cam.rush, s.over > 0 ? 0 : n1 * .9], pane, sunAt: [.5 + dot(MOON, R) / face / tx / 2, .5 + dot(MOON, V) / face / ty / 2, face > .1 ? cam.pane[3] : 0, 0] });
   if (view.out) pass('sharp', view.out);
+  if (view.desk && P3.panel && !s.whole) {                            // the interface, at the screen's own pixels: first what creeps in from the edges of the screen, then the panels
+    const px = canvas.width / W, own = { ...seep(sea, n1, dt), area: [W, H], px, alive: s.calm ? 0 : 1 }, D = view.desk, rim = own.year[2] + own.year[3] > .02 && !s.shade[3];   // rim: frost and drops are on the lens already, dust and mud are not
+    // The panels cost much and change slowly. So each has a place in one texture, the desk: in every picture one panel is drawn there again, and whatever moved; then all are laid on the picture. Drawn anew each time they doubled the time of a picture on a screen of 1170 x 2532 (27 ms, not 13); this way they cost about nothing
+    if (D.panes !== s.panes || D.rim !== rim) {
+      D.panes = s.panes; D.rim = rim; const e = Math.min(57, Math.min(W, H) * .082), half = (H - 2 * e) / 4, list = [], add1 = (x, y, w, h, box, how) => list.push({ x: Math.floor(x * px), y: Math.floor(y * px), w: Math.ceil(w * px) + 1, h: Math.ceil(h * px) + 1, box, how, key: [x, y, w, h, ...how].join() });
+      if (rim) for (const q of [[0, 0, W, e], [0, H - e, W, e], ...[0, 1, 2, 3].flatMap(i => [[0, e + i * half, e, half], [W - e, e + i * half, e, half]])]) add1(...q, [0, 0, 0, 0], [0, 0, 1]);
+      D.edges = list.length; for (const [box, how] of s.panes) add1(box[0] - box[2] - 13, box[1] - box[3] - 13, box[2] * 2 + 26, box[3] * 2 + 26, box, how); D.list = list;
+      const shape = list.map(q => (q.w >> 4) + '.' + (q.h >> 4)).join(); if (D.shape !== shape) { D.shape = shape; D.at = []; D.keys = []; let X = 0, Y = 0, row = 0; for (const n of [...list.keys()].sort((a, b) => list[b].h - list[a].h)) { const w = (list[n].w >> 4) + 1 << 4, h = (list[n].h >> 4) + 1 << 4; if (X + w > D.w) { X = 0; Y += row; row = 0; } if (X + w > D.w || Y + h > D.h) continue; D.at[n] = [X, Y]; X += w; row = Math.max(row, h); } }
+    }
+    const { list, edges } = D, put = (q, to, x, y) => { gl.scissor(x, y, q.w, q.h); pass('panel', view.flat, to, { ...own, box: q.box, how: q.how, off: [q.x - x, q.y - y] }); }, turn = D.turn = (D.turn || 0) + 1, one = edges + turn % (list.length - edges || 1), side = turn & 1 ? (turn >> 1) % (edges || 1) : -1;
+    gl.enable(gl.SCISSOR_TEST); list.forEach((q, n) => { const c = D.at[n]; if (c && (D.keys[n] !== q.key || n === one || n === side)) { put(q, D, ...c); D.keys[n] = q.key; } });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); list.forEach((q, n) => { const c = D.at[n]; if (!c) return put(q, null, q.x, q.y); gl.scissor(q.x, q.y, q.w, q.h); pass('stick', D, null, { off: [c[0] - q.x, c[1] - q.y] }); }); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND);
+  }
 }
 function aimBolt(r) {                                    // storm lightning around you: mostly on the top of a hill across the lake, sometimes on the tallest tree near a random point beside the run
   const q = Math.random; if (q() < .6) { const [x, y, z] = tallest(mesh.tops, 2700, (q() - .5) * 2600, -999); return { far: 1, x, y, z }; }

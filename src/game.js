@@ -87,7 +87,7 @@ function screen() {
   $('mute').setAttribute('aria-pressed', save.mute); $('mute').setAttribute('aria-label', save.mute ? 'Sound is off' : 'Sound is on'); $('waves').style.display = save.mute ? 'none' : '';
   $('ask').hidden = $('show').hidden = state !== 'over'; $('map').hidden = state === 'pause'; $('install').hidden = !(ask || APPLE) || !matchMedia('(display-mode: browser)').matches; $('how').hidden = true; $('google').hidden = state !== 'title' || $('board').hidden || !!save.on;
   if (!gl) { t('l1', 'This game needs WebGL 2, which this browser does not offer. Please try a newer browser.'); t('l3', ''); $('today').parentNode.hidden = true; }
-  fit(); look = 0;
+  $('gap').hidden = state !== 'play'; fit(); redraw();
 }
 
 // --- a picture of the run for your status: tall like a phone, with you in the season you reached under the whole sky you painted. Nothing is sent anywhere: the phone's own share menu opens
@@ -341,12 +341,19 @@ function effects() {
   if (state === 'play' && near > .15 && q() < near * .6) { const l = .6 + q() * .5, s = q() < .5 ? -1 : 1; spray.push({ x: r.x - 130 + q() * 60, y: r.y + 14 + q() * 50, z: r.z + s * (26 + q() * 80), vx: r.vx * 1.35 + 80, vy: r.vy * .6 + 20, vz: s * -14, r: 5 + q() * 10, t: l, life: l, a: .32, id: ++puffId % 900 }); }
 }
 let stop = 0, tick = 0, boosted = false, hurt = 0, edge = 0, lift = 0;   // hurt: how hard something was hit; edge: how far the skis stand on their edges, to the left or right; lift: where the skis left the snow
-const PANES = [...document.querySelectorAll('button:not(#l3,#google),#gap,#fuelbar,#bj')].filter(e => !e.closest('dialog')).map(e => [e, getComputedStyle(e).borderTopLeftRadius]);
-let spots = [], look = 0;
-function panes() { if (!view || look-- > 0) return; look = 8; const k = view.w / cv.clientWidth, out = []; for (const [e, c] of PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2; if (w) out.push([[(q.x + w) * k, view.h - (q.y + h) * k, w * k, h * k], [(c.endsWith('%') ? w : parseFloat(c)) * k, 14 * k]]); } spots = out; }   // where the panels are: the picture is frosted behind them. Looked up every few frames, and before the page changes, because then the browser already knows
+const PANES = [...document.querySelectorAll('button:not(#google),#gap,#fuelbar,#dist,#tip,#pads i')].filter(e => !e.closest('dialog')).map(e => [e, getComputedStyle(e).borderTopLeftRadius]);
+let spots = [], look = 0, shade = [0, 0, 0, 0], awake = 0;   // spots: where the panels are; shade: how dark it is behind the words; awake: until when a paused game goes on drawing
+function panes() {                                      // The panels are drawn with the picture (scene.js), so it must know where they are. Looked up five times a second, in every picture while something moves, and before the page changes, because then the browser already knows
+  if (!view || look-- > 0) return; look = 11; document.documentElement.dataset.sea = season(run.at); const ask = [...document.querySelectorAll('dialog[open]')].pop(), own = ask?.id === 'tuner', wide = innerWidth > 700, H = cv.clientHeight, see = e => e ? +getComputedStyle(e).opacity : 1; spots = [];
+  for (const [e, c] of own ? [[ask.firstElementChild, '10px'], ...PANES.filter(([e]) => e.closest('#pads'))] : ask ? [[ask, '10px']] : PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2, a = w && see(e) * see(e.closest('#panel,#pads')); if (a > 0) spots.push([[q.x + w, H - q.y - h, w, h], [c.endsWith('%') ? w : parseFloat(c), e.id === 'l3' ? 1 : 0, a]]); }
+  if (clock < awake) look = 0;
+  shade = ask ? [0, 0, 0, own ? .55 : .72] : state === 'play' ? [0, 0, .6, 0] : [wide ? .9 : 0, wide ? 0 : .85, .6, 0];
+}
+if (gl) new MutationObserver(() => { document.body.classList.toggle('asks', !!document.querySelector('dialog[open]')); redraw(); wake(); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open'] });   // a window opened or closed: what is under it hides, and even a paused game draws the new panels
+const redraw = () => { look = 0; awake = clock + .5; }; for (const e of ['scroll', 'transitionrun']) addEventListener(e, redraw, true);   // while something moves or fades the panels go with it
 function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
-  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: shop < 0 ? save.wear : shop, shop: shop >= 0, lock: shop > rank(save.sum), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, reel: r.reel, thud: r.thud, hit, hurt, shake: save.set?.shake !== 0, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = hurt = 0;
+  render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: shop < 0 ? save.wear : shop, shop: shop >= 0, lock: shop > rank(save.sum), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, reel: r.reel, thud: r.thud, hit, hurt, shake: save.set?.shake !== 0, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, shade, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = hurt = 0;
 }
 const TIPS = [['turn', ['left', 'right'], 'Turn', 'Slide a finger: you go where it goes'], ['fast', ['up'], 'Go faster', 'Push up: faster, down: slower'], ['jump', ['jump'], 'Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', ['boost'], 'Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', ['boost'], 'Boost away!', 'Boost away!'], WADE = ['stream', ['jump'], 'Stream ahead: jump', 'Stream ahead: jump'], text = (id, t) => [id, [], t, t];
 function learn() {                                      // each tip stays until you have done it once
@@ -358,14 +365,14 @@ function learn() {                                      // each tip stays until 
   const water = r.items.find(o => o.k === 'stream' && o.x > r.x - 5 && !o.done), wade = water && water.x - r.x < r.vx * 1.45 + 40 && !r.out; if (wade && !water.told) { water.told = 1; tone(660, .1, .16, 'triangle'); setTimeout(tone, 130, 660, .16, .16, 'triangle'); }   // a stream is announced a second and a half before you reach it, with two short tones
   const gap = r.x - r.snow, i = r.leg(r.x + 1300), x = r.spot(i), k = wade ? !r.air && WADE : gap < 300 && gap > 50 && r.fuel > r.R.least && !r.boosting && !r.out ? FLEE : clock - saidAt < 3 ? text(said, said) : fresh ? text(S[3], S[3]) : x > r.x && x < r.x + 1300 && r.way[i] && save.met.length < 2 && !save.met.includes(r.way[i]) ? text('who', 'Who is that? Ski close') : TIPS.find(t => !save.knows.includes(t[0]) && !(t[0] === 'turn' && learnt.seen > 3)), tip = $('tip');
   if (!k || r.n < 60) return tip.classList.add('off'); if (k[0] === 'turn') learnt.seen = (learnt.seen || 0) + STEP;   // how to turn is shown for three seconds, or until you have turned
-  if (tip.dataset.k !== k[0] + touch) { tip.dataset.k = k[0] + touch; tip.innerHTML = touch ? k[3] : [...k[1].map(a => kbd(keyOf(a))), k[2]].join(' '); } tip.className = k === WADE || k === FLEE ? 'warn' : ''; tip.hidden = false;
+  if (tip.dataset.k !== k[0] + touch) { tip.dataset.k = k[0] + touch; tip.innerHTML = touch ? k[3] : [...k[1].map(a => kbd(keyOf(a))), k[2]].join(' '); redraw(); } tip.className = k === WADE || k === FLEE ? 'warn' : ''; tip.hidden = false;
 }
 const learnt = {}, gauge = { fuel: 0, near: 0 };        // what the two bars show: they follow the real values on springs
 const put = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };   // what changes in every frame has its own layer (will-change in index.html), so the browser does not paint whole panels again
-function hud() {
-  const r = run, gap = Math.max(0, r.x - r.snow), near = clamp(1 - gap / r.R.gapMax, 0, 1), hot = gap < 300, f = gauge.fuel.toFixed(3), pct = Math.round(gauge.fuel * 100) + '%'; if (!(tick++ % 6)) put('kmh', '' + Math.round(r.vx * .36)); put('gems', '' + r.lit); put('hops', '' + r.flights); put('pct', pct); put('pctb', pct); put('dist', state === 'play' || state === 'pause' ? m(r.score) : '');
-  $('gap').hidden = state !== 'play'; $('gap').className = hot ? 'hot' : ''; $('fill').style.transform = `scaleX(${gauge.near.toFixed(3)})`; put('gapT', `${foe()} ${Math.round(gap / 10)} m`); put('next', next());
-  $('fuel').style.transform = `scaleX(${f})`; $('fuelbar').className = $('bb').className = r.boosting ? 'on' : r.fuel > r.R.least ? 'ready' : ''; $('bb').style.setProperty('--f', f * 360 + 'deg'); $('bj').className = r.jumpKey ? 'in' : '';
+function hud(fast) {                                    // fast: in a run the words change 12 times a second, not in every picture. New words make the browser lay out the page again, on a slow phone that was the most expensive thing of all
+  const r = run, gap = Math.max(0, r.x - r.snow), near = clamp(1 - gap / r.R.gapMax, 0, 1), hot = gap < 300, f = gauge.fuel.toFixed(3), pct = Math.round(gauge.fuel * 100) + '%'; if (!fast || !(tick++ % 5)) { put('kmh', '' + Math.round(r.vx * .36)); put('gems', '' + r.lit); put('hops', '' + r.flights); put('pct', pct); put('pctb', pct); put('dist', state === 'play' || state === 'pause' ? m(r.score) : ''); put('gapT', `${foe()} ${Math.round(gap / 10)} m`); put('next', next()); }
+  $('gap').className = hot ? 'hot' : ''; $('fill').style.transform = `scaleX(${gauge.near.toFixed(3)})`;
+  $('fuel').style.transform = `scaleX(${f})`; $('fuelbar').className = $('bb').className = r.boosting ? 'on' : r.fuel > r.R.least ? 'ready' : ''; $('bb').style.setProperty('--f', Math.round(f * 120) * 3 + 'deg'); $('bj').className = r.jumpKey ? 'in' : '';
 }
 function frame(now) {
   const dt = clamp((now - last) / 1000, 0, .1); last = now;   // a frame's time can be older than wake()'s
@@ -385,8 +392,8 @@ function frame(now) {
     if (state === 'title' && (run.dead || run.x > STARTS[Math.max(1, run.from) + 1] - 2700)) start(run.seed + 1, undefined, save.sea); else if (run.dead) finish();   // the demo stops before the next season comes into sight
   }
   spring(gauge, 'fuel', run.fuel, 16, dt); spring(gauge, 'near', clamp(1 - (run.x - run.snow) / run.R.gapMax, 0, 1), 9, dt);
-  drift(dt * go); hud(); blow(); draw(state === 'over' ? 1 : acc / STEP, dt);
-  if (state === 'pause' || document.hidden || $('card').open || (state === 'over' && clock - overAt > 40)) { looping = false; return; }   // rest: save the battery
+  drift(dt * go); hud(state === 'play'); blow(); draw(state === 'over' ? 1 : acc / STEP, dt);
+  if (clock > awake && (state === 'pause' || document.hidden || $('card').open || (state === 'over' && clock - overAt > 40))) { looping = false; return; }   // rest: save the battery
   requestAnimationFrame(frame);
 }
 function wake() { if (looping) return; looping = true; last = performance.now(); requestAnimationFrame(frame); }
@@ -394,13 +401,13 @@ function wake() { if (looping) return; looping = true; last = performance.now();
 if (gl) {
   level = best = matchMedia('(pointer: coarse)').matches ? 1 : 0; trial = best > 0; if (innerWidth * innerHeight * devicePixelRatio ** 2 > 15e5) level = Math.max(1, best); boot(); start(4, undefined, save.sea); for (let i = 0; i < 700; i++) { run.bot(); run.step(); mark(run.x, run.z, !run.air, run.boosting ? 1 : 0); } prev = { x: run.x, y: run.y, z: run.z };
   new ResizeObserver(() => { targets(); slow = 0; pads(); fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); document.body.classList.remove('lit'); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
 } else screen();
 requestAnimationFrame(() => performance.mark('playable'));
 
 // sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question. With no internet it asks again every 15 seconds
 let kept, again, newer = false, stay = false;               // stay: a sign-in or the install question is open, so the page must not go away by itself
-const sw = navigator.serviceWorker, askNew = () => { clearTimeout(again); kept?.update().catch(() => again = setTimeout(askNew, 15e3)); }, arrived = async e => { const k = (await caches.keys()).filter(k => k.startsWith('aurora-ski-')), me = document.querySelector('meta[name=version]').content; newer = k.some(k => k !== me) && (!!e || !k.includes(me)); soon(); };   // the browser says so (e) while the old copy is still being deleted; without e, a newer one is here when only another version is kept
+const sw = navigator.serviceWorker, askNew = () => { clearTimeout(again); kept?.update().catch(() => again = setTimeout(askNew, 15e3)); }, arrived = async e => { const k = (await caches.keys()).filter(k => k.startsWith('aurora-ski-')), me = document.querySelector('meta[name=version]').content; newer = k.some(k => k !== me) && (!!e || !k.includes(me)); if (!newer && k.length > 1) setTimeout(arrived, 1e3); soon(); };   // the browser says so (e) while the old copy is still being deleted; without e, a newer one is here when only another version is kept. With both there it looks again: a quick phone can have the new one before this script runs, and then nobody says so
 if (sw) sw.oncontrollerchange = arrived;
 function renew() { if (!newer || document.querySelector('dialog[open]') || Date.now() - (sessionStorage.renewed || 0) < 6e4) return false; sessionStorage.renewed = Date.now(); location.reload(); return true; }   // at most once a minute: for a short time a host can send the old and the new version in turn
 function soon() { if (state === 'title' && !stay) renew(); }   // never in a run; after one, the next press brings the new version

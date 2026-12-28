@@ -4,7 +4,7 @@
 
 ![The same mountain in winter, spring, summer and autumn](screenshot.jpg)
 
-Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 68 KB to download): no libraries, no tracking, and no account needed.
+Ski down a mountain through winter, spring, summer and autumn, and stay ahead of what each season sends after you: avalanche, flood, wildfire, storm. Full 3D in one small page (under 72 KB to download): no libraries, no tracking, and no account needed.
 
 Carve between trees, rocks and snow fences, jump over logs, fly off ramps. A hard turn costs a little speed and throws up snow. Brushing a tree makes you stumble; hitting it square is a crash. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
 
@@ -71,7 +71,7 @@ Needs only Node. Nothing to install.
     node tools/build.js     # src/ -> dist/index.html
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
-    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, settings and keys, places, seasons, outfits, picture to share, odd windows (uses installed Chrome)
+    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, settings and keys, places, seasons, outfits, picture to share, panels, odd windows (uses installed Chrome)
     node tools/rules-check.js # what the database of the leaderboard and the races allows (needs Java and Firebase's database emulator)
     node tools/race-sim.js  # hundreds of races without a browser: how long they last, who is caught first, how often the lead changes
     node tools/race-check.js  # a race between three and six players with a mobile connection (the same)
