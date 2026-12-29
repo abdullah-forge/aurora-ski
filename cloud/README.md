@@ -10,6 +10,12 @@
 
 The free plan allows 100 connections at one time, so about 100 people can race at once. A race of six for five minutes downloads about 12.5 MB from the database, out of 10 GB a month: some 800 such races. When a month's 10 GB are used up, the leaderboard stops too until the next month.
 
+## Runs that players share
+
+With `runs` in `config.json` the game asks once, at the start, whether it may send runs to train an AI skier. Without it nobody is asked and nothing is recorded. Only after "Allow" is a run recorded, and it is sent when it ends: the mountain and the input, under a random number made on the device. "Don't allow", or closing the question, sends nothing. The switch in Settings changes the answer; turning it off deletes everything under that number, and if there is no internet the game tries again each time it opens. Races are never recorded.
+
+`runs` is the address of a Realtime Database in a **second** Firebase project, so that shared runs can never fill up the leaderboard's. Publish `runs.rules.json` there and set `open` to `true` in the console; `false` stops new runs at once. Nobody but the owner of the project can read them. It needs no sign-in, so somebody could send made-up runs: whoever uses them should play each one again (`Tape.play` in `src/core.js`) and leave out those that end differently. Say on your privacy page what is kept before you turn it on. `node tools/runs-check.js` tests all of this.
+
 ## Connect your own Firebase project
 
 1. In the [Firebase console](https://console.firebase.google.com) create a project. Google Analytics is not needed.

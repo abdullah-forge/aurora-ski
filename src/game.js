@@ -1,4 +1,5 @@
 // Input, sound and screens. The rules are in core.js, the 3D world in scene.js, what moves by itself in motion.js.
+const RUNS = '/*RUNS*/';                               // where runs go that players share
 const $ = id => document.getElementById(id), cv = $('cv');
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const APPLE = /Apple/.test(navigator.vendor); let ask = null;   // Safari and other iPhone browsers; the browser's own install question
@@ -16,41 +17,40 @@ let prev = { x: 0, y: 0, z: 0 }, spray = [], pace = 1 / 60, slow = 0, best = 0, 
 
 // new clothes for the metres of all your runs together (save.sum); how they look is WEAR in scene.js
 const WEARS = [[0, 'Red jacket'], [1e4, 'Wool hat'], [15e3, 'Speed suit'], [25e3, 'Fox suit'], [35e3, 'Space suit']], rank = n => WEARS.filter(w => w[0] <= n).length - 1;
-const nextWear = () => { const w = WEARS[rank(save.sum) + 1]; return w ? `New outfit in ${m(w[0] - save.sum)}` : ''; };
+const all = () => save.sum + run.score - (run.paid || 0), togo = (n = save.sum) => WEARS[rank(n) + 1]?.[0] - n, nextWear = () => togo() ? `New outfit in ${m(togo())}` : '';   // all: with the metres of this run, from the moment you ski them
 function start(newSeed, isDaily, from = 0) {
   if (newSeed !== seed) far = isDaily ? bestOn(newSeed) : 0; leg = from - 1; saidAt = -9; turned = '';
   seed = newSeed; daily = isDaily; run = new Run(seed, save.low > 1 && isDaily != null ? GENTLE : RULES, from); const top = isDaily == null ? 0 : isDaily ? bestOn(seed) : save.top; run.goal = top > 60 ? run.x0 + top * 10 : 0;   // goal: a ribbon across the run where your best one ended
-  prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = burn = 0; drop(true); newMountain(run); born = clock; lift = run.x;
+  tape = null; prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = burn = 0; drop(true); newMountain(run); born = clock; lift = run.x;
   run.hi = save.met[5] ? run.way.map(() => -200) : []; run.news = []; if (isDaily == null) run.way.fill(0);   // hi: when each one saw you (when you know all six, they come along from the start); news: new friends. The demo shows the farthest season you have reached and no places, so it gives nothing away
 }
-let chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
+let tape = null, chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
 let trial = false;                                    // a better picture is being tried again
 function begin(isDaily, again, from) {
   load(); const up = best >= 0 && level > best && !gl.isContextLost(); trial = up || trial && clock < 4; if (up) { level--; slow = was = 0; targets(); }   // after a slow moment the picture climbs back, one step a run
-  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
+  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); if (RUNS && save.give) tape = new Tape(run); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
 }
 function tally(end) {                                  // the metres so far count, also at a pause: a phone may close a paused game
   const s = run.score; load(); save.sum += s - (run.paid || 0); run.paid = s;
   daily &&= seed === save.day || save.day !== dayNumber();   // yesterday's run, ended here after today's mountain was skied in another window: it counts for best ever only
   if (daily && save.day !== seed) { save.day = seed; save.best = 0; save.runs = []; }
-  run.record = s >= (daily ? save.best : save.top);      // >=: a run caught on the metre where it was paused is still the best
   if (daily) { save.best = Math.max(save.best, s); if (end) save.runs = [...save.runs, s].slice(-30); }
   save.top = Math.max(save.top, s); if (end) save.low = s < 400 ? (save.low || 0) + 1 : 0; store();
 }
 function finish() {
   guard(home);
-  state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
+  state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); give(); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
 // the places: name, what we say about it before you have been there, and who waits there
 const PLACES = [[], ['Lantern Village', 'Someone left the lights on.', 'Saint Bernard'], ['Giant Wood', 'Something grew far too tall.', 'Reindeer'], ['Stone Stairs', 'You will fly there.', 'Ibex'], ['Standing Stones', 'Something very tall stands there.', 'Brown bear'], ['Crystal Garden', 'The moon goes out there.', 'Lynx'], ['First Light', 'Somebody lights the sky from there.', 'Fire fox']];
 // the seasons: name, what chases you, what we say about it before you have been there, and what is new to learn
-const SEASONS = [['Winter', 'Avalanche'], ['Spring', 'Flood', 'All that snow has to go somewhere.', 'Jump over the streams'], ['Summer', 'Wildfire', 'It smells of smoke there.', 'Jump the fires. Hot air lifts you'], ['Autumn', 'Storm', 'The wind picks the road there.', 'Keep out of the rings']];
+const SEASONS = [['Winter', 'Avalanche'], ['Spring', 'Flood', 'All that snow has to go somewhere.', 'Jump over the streams'], ['Summer', 'Wildfire', 'It smells of smoke there.', 'Jump the fires. Heat lifts you'], ['Autumn', 'Storm', 'The wind picks the road there.', 'Keep out of the rings']];
 const foe = () => SEASONS[season(run.at)][1];
 const bestOn = day => save.day === day ? save.best : 0;
 let far = 0, leg = 0, said = '', saidAt = -9, turned = '';         // the farthest you have been on this mountain; the place you are in; the name on the screen, and since when; the season you reached for the first time in this run
 const known = i => STARTS[i] <= far * 10 || i % 5 === 1 && save.met.includes(i);   // been there on this mountain, or it is one of the two places that are the same on every mountain
-const next = () => { const i = run.leg(run.x) + 1, b = run.goal - run.x; if (b > 0 && b < STARTS[i] - run.x) return 'Your best in ' + m(Math.ceil(b / 10)); return (i > 1 ? SEASONS[season(i)][0] : known(1) ? PLACES[1][0] : 'Secret place') + ' in ' + m(Math.ceil((STARTS[i] - run.x) / 10)); };   // the next goal and how far it is
+const next = () => { const i = run.leg(run.x) + 1, a = [[STARTS[i] - run.x, i > 1 ? SEASONS[season(i)][0] : known(1) ? PLACES[1][0] : 'Secret place'], [run.goal - run.x, 'Your best'], [togo(all()) * 10, 'New outfit']].filter(q => q[0] > 0).sort((a, b) => a[0] - b[0])[0]; return `${a[1]} in ` + m(Math.ceil(a[0] / 10)); };   // the closest goal and how far it is
 function tell(name) { said = name; saidAt = clock; for (const i of [0, 2, 4, 7]) setTimeout(bell, i * 90, i); }
 // six small pictures: '?' = not open yet, a dark shape = somebody you have not met, a light one = a friend. After a run it is the way down this mountain, on the title it is your friends
 function map(r, open, now) {
@@ -74,19 +74,19 @@ function fit() { const p = $('panel'), zoom = z => { p.style.zoom = z; p.style.s
 function screen() {
   const t = (id, s) => { $(id).textContent = s; $(id).hidden = !s; };
   if (state !== 'title') shop = -1; const at = shop >= 0; $('shop').hidden = !at; document.body.dataset.state = state;
-  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : at ? 'shop' : state; $('pause').hidden = state !== 'play'; $('wear').hidden = state !== 'title' || at; $('home').hidden = state === 'title'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state !== 'title' || touch; $('again').hidden = state !== 'pause'; if (state !== 'play') { $('tip').hidden = true; $('tip').className = 'off'; }
-  if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + `${touch ? 'Slide to turn, push up to go faster. ' : ''}Crystals and long jumps fill your booster.`); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', touch ? 'Ski' : 'Press anywhere to ski'); keycaps(); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
+  $('panel').hidden = state === 'play'; $('panel').className = state === 'over' ? 'late' : at ? 'shop' : state; $('pause').hidden = state !== 'play'; $('wear').hidden = state !== 'title' || at; $('home').hidden = state === 'title'; $('today').hidden = daily || state === 'title'; $('from').hidden = state === 'pause' || !save.sea; for (const i of [2, 3, 4]) $('s' + i).hidden = save.sea < i; $('pads').hidden = state !== 'play' || !touch; pads(); $('fuelbar').hidden = state !== 'play' || touch; $('keys').hidden = state !== 'title' || touch; $('again').hidden = state !== 'pause'; if (state !== 'play') { $('tip').hidden = true; $('tip').className = 'off'; }
+  if (state === 'title') { t('big', 'Aurora'); t('l1', (save.sea > 3 ? 'Outrun the whole year. ' : `Outrun the avalanche and see what ${['spring', '', 'summer', 'autumn'][save.sea]} brings. `) + (save.knows.includes('boost') ? nextWear() : 'Crystals and long jumps fill your booster.')); t('l2', save.met[0] ? `You have met ${save.met.length} of 6 friends${save.met[5] ? '. Now they ski with you' : ''}` : 'Your jumps paint the sky. But who lit it before you?'); t('l3', "Ski today's mountain"); keycaps(); map({ way: [0, 1, 2, 3, 4, 5, 6] }, i => save.met.includes(i)); }
   if (at) { t('big', WEARS[shop][1]); t('l1', shop <= rank(save.sum) ? 'Yours' : `Locked until ${m(WEARS[shop][0])}\nAll your runs: ${m(save.sum)}`); }
   if (state === 'pause') { t('big', 'Paused'); t('l1', ''); t('l2', ''); t('l3', 'Resume'); }
   if (state === 'over') {
-    t('big', m(run.score)); const best = daily ? save.best : save.top;
-    t('l1', fate() + '\n' + (run.record ? (daily ? 'Your best today' : 'Your best ever') : best - run.score < 30 + best * .08 ? `Only ${m(best - run.score)} short of your best${daily ? ' today' : ''}` : `Best ${daily ? 'today' : 'ever'} ${m(best)}`));
-    t('l2', turned || run.news[0] || run.wear ? (run.wear ? `New outfit: ${run.wear}. ` : '') + (turned && `You reached ${turned.toLowerCase()}. From now on you can start there. `) + (run.news[0] ? `New friend${run.news[1] ? 's' : ''}: ${run.news.join(', ')}` : '') : [run.fuel > .5 ? `You still had booster left. Use it when the ${foe().toLowerCase()} is close` : `Crystals: ${run.lit}. Big jumps: ${run.flights}`, nextWear()].filter(q => q).join('. '));
+    t('big', m(run.score)); const s = run.score, day = daily && save.runs[1] ? ' today' : '', best = day ? save.best : save.top;   // today counts from the second run of a day on
+    t('l1', fate() + '\n' + (save.sum <= s ? 'Your first run' : s >= best ? 'Your best' + (s < save.top ? day : ' ever') : best - s < 30 + best * .08 ? `Only ${m(best - s)} short of your best` + day : `Best${day || ' ever'} ${m(best)}`));   // >=: a run caught on the metre where it was paused is still the best
+    t('l2', turned || run.news[0] || run.wear ? (run.wear ? `New outfit: ${run.wear}. ` : '') + (turned && `You reached ${turned.toLowerCase()}. You can start there now. `) + (run.news[0] ? `New friend${run.news[1] ? 's' : ''}: ${run.news.join(', ')}` : '') : (run.esc < 300 ? 'Closest escape: ' + m(Math.ceil(run.esc / 10)) : run.leap > 200 ? 'Longest jump: ' + m(Math.round(run.leap / 10)) : 'Top speed: ' + Math.round(run.fast * .36) + ' km/h') + '. ' + (nextWear() || 'All runs: ' + m(save.sum)));
     t('l3', touch ? 'Ski again' : 'Ski again (R)'); t('ask', wonder());
   }
   $('mute').setAttribute('aria-pressed', save.mute); $('mute').setAttribute('aria-label', save.mute ? 'Sound is off' : 'Sound is on'); $('waves').style.display = save.mute ? 'none' : '';
   $('ask').hidden = $('show').hidden = state !== 'over'; $('map').hidden = state === 'pause'; $('install').hidden = !(ask || APPLE) || !matchMedia('(display-mode: browser)').matches; $('how').hidden = true; $('google').hidden = state !== 'title' || $('board').hidden || !!save.on;
-  if (!gl) { t('l1', 'This game needs WebGL 2, which this browser does not offer. Please try a newer browser.'); t('l3', ''); $('today').parentNode.hidden = true; }
+  if (!gl) { t('l1', 'This game needs WebGL 2. Try a newer browser.'); t('l3', ''); $('today').parentNode.hidden = true; }
   $('gap').hidden = state !== 'play'; fit(); redraw();
 }
 
@@ -127,17 +127,19 @@ function audio(lift) {
     for (const [k, type, f, q] of [['wind', 'lowpass', 400, 1], ['carve', 'bandpass', 3400, .8], ['rumble', 'lowpass', 85, 1], ['jet', 'bandpass', 620, 1.4], ['water', 'bandpass', 900, .5]]) { const tone = ac.createBiquadFilter(), g = ac.createGain(); tone.type = type; tone.frequency.value = f; tone.Q.value = q; g.gain.value = 0; n.connect(tone).connect(g).connect(main); noise[k] = { tone, g }; }
   } catch { ac = null; }
 }
+const glide = (p, a, b, t, len) => { p.setValueAtTime(a, t); p.exponentialRampToValueAtTime(b, t + len); };   // from one value to another, for pitch and volume
 function tone(f, len, vol, type = 'sine', to = f) {
   if (!ac || save.mute || state === 'title') return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); o.connect(g).connect(fx); o.start(t); o.stop(t + len);
+  o.type = type; glide(o.frequency, f, to, t, len); glide(g.gain, vol, .0005, t, len); o.connect(g).connect(fx); o.start(t); o.stop(t + len);
 }
+const rush = (n, q, g, t, len) => { n.buffer = hiss; n.loop = true; n.connect(q).connect(g).connect(fx); n.start(t, Math.random()); n.stop(t + len); };   // noise through one filter, for a while
 function crack(f, len, vol, type = 'lowpass') {         // a knock, a crunch or a splinter: a short piece of noise that gets darker
-  if (!ac || save.mute) return; const t = ac.currentTime, n = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = hiss; n.loop = true; q.type = type; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(f * .25, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + len); n.connect(q).connect(g).connect(fx); n.start(t, Math.random()); n.stop(t + len);
+  if (!ac || save.mute) return; const t = ac.currentTime, n = ac.createBufferSource(), q = ac.createBiquadFilter(), g = ac.createGain(); q.type = type; glide(q.frequency, f, f * .25, t, len); glide(g.gain, vol, .0005, t, len); rush(n, q, g, t, len);
 }
 const buzz = ms => touch && !save.mute && gestured() && navigator.vibrate?.(ms);   // phones that can, tremble a little
 function thunder(d) {                                   // d = metres away. Sound needs its time: 343 m in a second. Near it cracks, far away only the deep part is left and rolls on
   if (!ac || save.mute || state !== 'play') return; const t = ac.currentTime + d / 343, n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), len = 1.1 + Math.min(4, d / 130), v = 1 / (1 + d / 260);
-  n.buffer = hiss; n.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(9000 / (1 + d / 18), t); f.frequency.exponentialRampToValueAtTime(70, t + len); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(v * .7, t); for (let i = 1; i < 7; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 7) * (.25 + .75 * Math.random()), t + len * i / 7); g.gain.linearRampToValueAtTime(0, t + len); n.connect(f).connect(g).connect(fx); n.start(t, Math.random()); n.stop(t + len);
+  f.type = 'lowpass'; glide(f.frequency, 9000 / (1 + d / 18), 70, t, len); g.gain.setValueAtTime(0, 0); g.gain.setValueAtTime(v * .7, t); for (let i = 1; i < 7; i++) g.gain.linearRampToValueAtTime(v * (1 - i / 7) * (.25 + .75 * Math.random()), t + len * i / 7); g.gain.linearRampToValueAtTime(0, t + len); rush(n, f, g, t, len);
 }
 const bell = i => { const f = 523 * 2 ** ([0, 2, 4, 7, 9][i % 5] / 12 + Math.min(2, i / 5 | 0)); tone(f, .7, .08); tone(f * 2.76, .3, .025); };
 function hush() { if (ac) for (const k in noise) noise[k].g.gain.setTargetAtTime(0, ac.currentTime, .05); }
@@ -242,8 +244,8 @@ for (const i of [2, 3, 4]) $('s' + i).onclick = () => press(false, false, i);
 const tweak = what => { load(); save.set = what && { ...save.set, ...what }; store(); rebind(); loud(); }; let wait = '';   // wait: the action that is waiting for its new key
 const NAMES = { left: 'Turn left', right: 'Turn right', up: 'Faster', down: 'Slower', jump: 'Jump', boost: 'Booster' };
 function sheet() {
-  const s = save.set || {}; $('turn').value = sense(); $('flip').checked = !!s.flip; $('shake').checked = s.shake !== 0; $('vol').value = s.vol ?? 1; $('fx').value = s.fx ?? 1; $('tune').hidden = !touch;
-  $('binds').hidden = touch; $('binds').innerHTML = Object.keys(MAIN).map(a => `<span>${NAMES[a]} <small>${twins(a).length ? 'also ' + twins(a).map(cap1).join(', ') : ''}</small></span><button data-a="${a}"${wait === a ? ' class="wait">Press a key' : '>' + cap1(keyOf(a))}</button>`).join('') + '<p>P or Esc pauses, R restarts from a pause or after a run, M turns the sound off.</p>';
+  const s = save.set || {}; $('turn').value = sense(); $('giving').hidden = !RUNS; $('give').checked = !!save.give; $('flip').checked = !!s.flip; $('shake').checked = s.shake !== 0; $('vol').value = s.vol ?? 1; $('fx').value = s.fx ?? 1; $('tune').hidden = !touch;
+  $('binds').hidden = touch; $('binds').innerHTML = Object.keys(MAIN).map(a => `<span>${NAMES[a]} <small>${twins(a).length ? 'also ' + twins(a).map(cap1).join(', ') : ''}</small></span><button data-a="${a}"${wait === a ? ' class="wait">Press a key' : '>' + cap1(keyOf(a))}</button>`).join('') + '<p>P or Esc pauses, then R restarts. M turns the sound off.</p>';
 }
 $('gear').onclick = () => { wait = ''; sheet(); $('set').showModal(); }; $('ready').onclick = () => $('set').close(); $('reset').onclick = () => { tweak(); wait = ''; sheet(); };
 $('set').onclose = () => { wait = ''; if ($('tuner').open) return; screen(); cv.focus(); }; $('set').onclick = e => { const a = e.target.dataset?.a; if (e.target === $('set')) $('set').close(); else if (a || wait) { wait = a && wait !== a ? a : ''; sheet(); if (a) $('binds').querySelector(`[data-a=${a}]`).focus(); } };
@@ -288,6 +290,21 @@ const early = () => {
 };
 $('race').hidden = $('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('race').onclick = () => cloud('race'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
 
+// --- runs that teach an AI skier. Only a player who said Allow sends any (save.give: 1 yes, 0 no, nothing: not asked yet), never a race. A run is its mountain and its input (Tape in core.js), under a random number (save.giver) that only this device knows. After a no, everything under that number is deleted, and the number is forgotten when that worked. RUNS is empty without `runs` in cloud/config.json: then nobody is asked
+const some = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => (v + 256).toString(16).slice(1)).join('');
+async function give() {
+  const t = tape, r = run; tape = null; if (!t || !save.give || r.score < 100) return; t.cut();
+  try {
+    const z = new Uint8Array(await new Response(new Blob([new Uint8Array(t.bytes)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let s = ''; for (const b of z) s += String.fromCharCode(b);
+    if (!save.giver) { load(); save.giver ||= some(16); store(); } if (!save.give) return;
+    await fetch(`${RUNS}/runs/${save.giver}/${some(6)}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ v: 1, rules: '/*RULES*/', seed: r.seed, from: r.from, gentle: +(r.R === GENTLE), touch: +touch, n: r.n, m: r.score, t: btoa(s) }) });
+  } catch {}                                               // no internet or an old browser: this run is not sent, and the game goes on
+}
+async function forget() { if (!RUNS || save.give || !save.giver) return; const id = save.giver; try { if ((await fetch(`${RUNS}/runs/${id}.json`, { method: 'DELETE' })).ok) { load(); if (!save.give && save.giver === id) { delete save.giver; store(); } } } catch {} }   // tried again each time the game opens
+const allow = v => { load(); save.give = v; store(); if (!v) { tape = null; forget(); } };
+$('yes').onclick = () => { allow(1); $('may').close(); }; $('no').onclick = () => $('may').close(); $('may').onclose = () => { if (save.give == null) allow(0); cv.focus(); };   // closed without an answer is a no
+$('give').onchange = e => allow(+e.target.checked); $('mayP').href = '/*PRIVACY*/';
+
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
 onappinstalled = () => { ask = null; $('install').hidden = true; };
@@ -314,9 +331,9 @@ function drift(dt) {                                    // everything loose move
   const m = run.hill.slope(run.x), up = unit([-m, 1, 0]); for (const o of chunks) for (let n = Math.ceil(dt * 60), i = 0; i < n; i++) tumble(o, dt / n, land, up); chunks = chunks.filter(o => o.t > 0);
 }
 function effects() {
-  const r = run, q = Math.random; if (r.boosting && !boosted) tone(150, .5, .07, 'sawtooth', 620); boosted = r.boosting; r.fast = Math.max(r.fast || 0, r.vx); if (!r.air) lift = r.x; r.leap = Math.max(r.leap || 0, r.x - lift); edge += ((r.air ? 0 : r.steer) - edge) * .09; mark(r.x, r.z, !r.air, r.boosting ? 1 : 0, edge, r.skid);
+  const r = run, q = Math.random; if (r.boosting && !boosted) tone(150, .5, .07, 'sawtooth', 620); boosted = r.boosting; r.fast = Math.max(r.fast || 0, r.vx); if (!r.air) lift = r.x; r.leap = Math.max(r.leap || 0, r.x - lift); const gap = r.x - r.snow; r.low = Math.min(r.low || 300, gap); if (gap > 450) { r.esc = Math.min(r.esc || 300, r.low); r.low = 300; } edge += ((r.air ? 0 : r.steer) - edge) * .09; mark(r.x, r.z, !r.air, r.boosting ? 1 : 0, edge, r.skid);
   if (r.jumped) { tone(210, .13, .09, 'sine', 420); crack(1500, .1, .14); for (let i = 0; i < 10; i++) puff(.6); }
-  if (r.shave) crack(1500, .2, .2, 'bandpass');             // a tree or a rock went by very close
+  if (r.shave) { crack(1500, .2, .2, 'bandpass'); if (!(clock - r.close < 4)) { r.close = clock; tone(330, .3, .06, 'sine', 220); for (let i = 0; i < 5 && !calm.matches; i++) puff(.6, { c: [.3, 1.1, .8], a: .35, y: r.y + 14 }); } }             // a tree or a rock went by very close
   if (r.landed) {                                         // heavier the harder you come down: a thump, packed snow that gives way, and a burst to both sides
     const w = Math.min(1, r.thud / 520); hit = .3 + .7 * w; for (let i = 0; i < 12 + 34 * w; i++) { const e = i % 2 ? 1 : -1; puff(1, { x: r.x - 6 + q() * 18, z: r.z + e * (3 + q() * 4), vx: r.vx * (.4 + q() * .5), vy: (30 + q() * 150) * (.4 + .6 * w), vz: r.vz * .4 + e * (40 + q() * 190) * (.4 + .6 * w) }); }
     tone(105, .16, .12 + .16 * w, 'sine', 40); crack(520, .22, .16 + .34 * w); crack(2600, .1, .06 + .1 * w, 'bandpass'); if (w > .7) buzz(12); if (r.landed > .45) bell(r.combo + 4);
@@ -343,6 +360,7 @@ function effects() {
 let stop = 0, tick = 0, boosted = false, hurt = 0, edge = 0, lift = 0;   // hurt: how hard something was hit; edge: how far the skis stand on their edges, to the left or right; lift: where the skis left the snow
 const PANES = [...document.querySelectorAll('button:not(#google),#gap,#fuelbar,#dist,#tip,#pads i')].filter(e => !e.closest('dialog')).map(e => [e, getComputedStyle(e).borderTopLeftRadius]);
 let spots = [], look = 0, shade = [0, 0, 0, 0], awake = 0;   // spots: where the panels are; shade: how dark it is behind the words; awake: until when a paused game goes on drawing
+// In index.html, lit: the panels are drawn with the picture, scene.js, 'panel'. The page only holds the words, and what is under an open window hides. The note stands here, because the build takes comments out of the code only
 function panes() {                                      // The panels are drawn with the picture (scene.js), so it must know where they are. Looked up five times a second, in every picture while something moves, and before the page changes, because then the browser already knows
   if (!view || look-- > 0) return; look = 11; document.documentElement.dataset.sea = season(run.at); const ask = [...document.querySelectorAll('dialog[open]')].pop(), own = ask?.id === 'tuner', wide = innerWidth > 700, H = cv.clientHeight, see = e => e ? +getComputedStyle(e).opacity : 1; spots = [];
   for (const [e, c] of own ? [[ask.firstElementChild, '10px'], ...PANES.filter(([e]) => e.closest('#pads'))] : ask ? [[ask, '10px']] : PANES) { const q = e.getBoundingClientRect(), w = q.width / 2, h = q.height / 2, a = w && see(e) * see(e.closest('#panel,#pads')); if (a > 0) spots.push([[q.x + w, H - q.y - h, w, h], [c.endsWith('%') ? w : parseFloat(c), e.id === 'l3' ? 1 : 0, a]]); }
@@ -355,16 +373,16 @@ function draw(a, dt, more) {
   const r = run, x = lerp(prev.x, r.x, a), z = lerp(prev.z, r.z, a), over = state === 'over' ? clock - overAt : 0;
   render({ x, z, y: Math.max(lerp(prev.y, r.y, a), r.ground(x, z)), vx: r.vx, vy: r.vy, vz: r.vz, air: r.air && r.flight > .03, slope: r.slope(r.x, r.z), steer: r.steer, tuck: r.tucked > 0, brake: r.down, boosting: r.boosting, ram: r.ram, fuel: r.fuel, combo: Math.min(4, r.combo), wear: shop < 0 ? save.wear : shop, shop: shop >= 0, lock: shop > rank(save.sum), out: r.out, tumble: r.R.tumble, safe: r.safe, n: r.n, reel: r.reel, thud: r.thud, hit, hurt, shake: save.set?.shake !== 0, t: clock, dt, snow: r.snow, over, title: state === 'title', near: state === 'title' ? 0 : close(r.x), puffs: spray, goal: r.goal, chunks, strikes, sky: r.sky, panes: spots, shade, hi: r.hi, met: save.met, all: save.met[5] && !r.news[0], items: r.items, sparks: r.sparks, ramps: r.ramps, calm: calm.matches, fade: clamp(1 - (clock - born) / .45, 0, 1) ** 2, ...more }); hit = hurt = 0;
 }
-const TIPS = [['turn', ['left', 'right'], 'Turn', 'Slide a finger: you go where it goes'], ['fast', ['up'], 'Go faster', 'Push up: faster, down: slower'], ['jump', ['jump'], 'Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', ['boost'], 'Booster. It breaks trees too', 'Tap the small button for the booster, tap again to stop']], FLEE = ['flee', ['boost'], 'Boost away!', 'Boost away!'], WADE = ['stream', ['jump'], 'Stream ahead: jump', 'Stream ahead: jump'], text = (id, t) => [id, [], t, t];
+const TIPS = [['turn', ['left', 'right'], 'Turn', 'Slide a finger to turn'], ['fast', ['up'], 'Go faster', 'Push up: faster, down: slower'], ['jump', ['jump'], 'Jump. Hold it to jump higher', 'Tap the big button to jump'], ['boost', ['boost'], 'Booster. It breaks trees too', 'Tap Boost. Tap again to stop'], ['']], FLEE = ['flee', ['boost'], 'Boost away!', 'Boost away!'], WADE = ['stream', ['jump'], 'Stream ahead: jump', 'Stream ahead: jump'], text = (id, t) => [id, [], t, t];
 function learn() {                                      // each tip stays until you have done it once
   const r = run, did = { turn: Math.abs(r.steer) > .3, fast: r.n > 200 && (touch ? !!stick && stick.up : r.up), jump: r.jumped, boost: r.boosting };
   for (const [q] of TIPS) if (did[q] && !save.knows.includes(q) && (learnt[q] = (learnt[q] || 0) + 1) > ({ jump: 0, turn: 20 }[q] ?? 40)) { load(); save.knows.push(q); store(); }
   if (r.at > leg) { leg = r.at; const n = SEASONS[season(leg)][0], y = (leg + 3) / 4 | 0; tell(leg < 2 ? PLACES[1][0] : n + (y > 1 ? ', year ' + y : '') + ': ' + PLACES[r.way[leg]][0]); if (leg > 1 && leg < 5) { load(); if (leg > save.sea) { save.sea = leg; turned = n; store(); } } }
-  const w = rank(save.sum + r.score - (r.paid || 0)); if (w > rank(save.sum) && !r.wear) { r.wear = WEARS[w][1]; load(); save.wear = w; store(); tell('New outfit: ' + r.wear); }
+  const w = rank(all()); if (w > rank(save.sum) && !r.wear) { r.wear = WEARS[w][1]; load(); save.wear = w; store(); tell('New outfit: ' + r.wear); }
   const S = SEASONS[season(leg)], fresh = S[3] && !save.knows.includes(S[0]); if (fresh && clock - saidAt > 9) { load(); save.knows.push(S[0]); store(); }
   const water = r.items.find(o => o.k === 'stream' && o.x > r.x - 5 && !o.done), wade = water && water.x - r.x < r.vx * 1.45 + 40 && !r.out; if (wade && !water.told) { water.told = 1; tone(660, .1, .16, 'triangle'); setTimeout(tone, 130, 660, .16, .16, 'triangle'); }   // a stream is announced a second and a half before you reach it, with two short tones
-  const gap = r.x - r.snow, i = r.leg(r.x + 1300), x = r.spot(i), k = wade ? !r.air && WADE : gap < 300 && gap > 50 && r.fuel > r.R.least && !r.boosting && !r.out ? FLEE : clock - saidAt < 3 ? text(said, said) : fresh ? text(S[3], S[3]) : x > r.x && x < r.x + 1300 && r.way[i] && save.met.length < 2 && !save.met.includes(r.way[i]) ? text('who', 'Who is that? Ski close') : TIPS.find(t => !save.knows.includes(t[0]) && !(t[0] === 'turn' && learnt.seen > 3)), tip = $('tip');
-  if (!k || r.n < 60) return tip.classList.add('off'); if (k[0] === 'turn') learnt.seen = (learnt.seen || 0) + STEP;   // how to turn is shown for three seconds, or until you have turned
+  const h = r.hints ??= {}, turn = t => (h[t[0]] | 0) / (t[1] ? 600 : 1800) | 0, gap = r.x - r.snow, i = r.leg(r.x + 1300), x = r.spot(i), k = wade ? !r.air && WADE : gap < 300 && gap > 50 && r.fuel > r.R.least && !r.boosting && !r.out ? FLEE : r.how === 'fall' && r.n - r.woe[1] < 240 ? text(r.woe[0], FATE[r.woe[0]]) : clock - saidAt < 3 ? text(said, said) : fresh ? text(S[3], S[3]) : x > r.x && x < r.x + 1300 && r.way[i] && save.met.length < 2 && !save.met.includes(r.way[i]) ? text('who', 'Who is that? Ski close') : TIPS.filter(t => !save.knows.includes(t[0]) && !(t[1] && h[t[0]] > 1799)).sort((a, b) => turn(a) - turn(b))[0], tip = $('tip');
+  if (r.n > 60) h[k[0]] = -~h[k[0]]; if (!k[1] || r.n < 60) return tip.classList.add('off');   // five seconds for each tip that is not done yet, then fifteen quiet ones; three rounds in a run at most. h: for how many steps each was shown in this run
   if (tip.dataset.k !== k[0] + touch) { tip.dataset.k = k[0] + touch; tip.innerHTML = touch ? k[3] : [...k[1].map(a => kbd(keyOf(a))), k[2]].join(' '); redraw(); } tip.className = k === WADE || k === FLEE ? 'warn' : ''; tip.hidden = false;
 }
 const learnt = {}, gauge = { fuel: 0, near: 0 };        // what the two bars show: they follow the real values on springs
@@ -387,7 +405,7 @@ function frame(now) {
   }
   while (acc >= STEP) {
     acc -= STEP; if (state !== 'play' && state !== 'title') continue;
-    if (state === 'title') { run.bot(); if (shop >= 0) { run.press('boost', false); for (const g of run.sparks) g.on = 0; } } else drive();
+    if (state === 'title') { run.bot(); if (shop >= 0) { run.press('boost', false); for (const g of run.sparks) g.on = 0; } } else { drive(); tape?.mark(); }
     prev = { x: run.x, y: run.y, z: run.z }; run.step(); effects(); if (state === 'play') learn();
     if (state === 'title' && (run.dead || run.x > STARTS[Math.max(1, run.from) + 1] - 2700)) start(run.seed + 1, undefined, save.sea); else if (run.dead) finish();   // the demo stops before the next season comes into sight
   }
@@ -403,6 +421,7 @@ if (gl) {
   new ResizeObserver(() => { targets(); slow = 0; pads(); fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); document.body.classList.remove('lit'); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
 } else screen();
+if (RUNS && gl) save.give == null ? $('may').showModal() : forget();   // here, because what hides the page under a window must be watching already
 requestAnimationFrame(() => performance.mark('playable'));
 
 // sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question. With no internet it asks again every 15 seconds
