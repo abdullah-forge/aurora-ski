@@ -85,6 +85,7 @@ dialog[open]{animation:rise .2s var(--out)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 h2{font-size:22px;line-height:1.2;margin:0 0 8px}
 #set{width:min(460px,100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain}
+#may{width:min(440px,100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto}#may p{margin:0 0 10px}#may a{color:#a9d0ff}#may button{flex:1}#giving small{display:block;color:var(--dim);font-size:14px}
 #set label,#tuner label{display:grid;grid-template-columns:1fr 150px;align-items:center;min-height:42px;gap:10px}
 input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--go)}
 input[type=checkbox]{width:24px;height:24px;margin:0;justify-self:end;accent-color:var(--go)}
@@ -139,7 +140,12 @@ body.lit:before{display:none}
 <dialog id="card" aria-label="Your run as a picture"><canvas id="shot" width="1080" height="1920"></canvas><div class="row"><button id="send">Share</button><button id="file">Save picture</button><button id="back">Back</button></div></dialog>
 <dialog id="set" aria-labelledby="sets"><h2 id="sets">Settings</h2>
 <label>Steering sensitivity<input type="range" id="turn" min=".6" max="1.8" step=".1"></label><label>Invert steering<input type="checkbox" id="flip"></label><label>Camera shake<input type="checkbox" id="shake"></label><label>Volume<input type="range" id="vol" min="0" max="1" step=".05"></label><label>Effects volume<input type="range" id="fx" min="0" max="1" step=".05"></label>
+<label id="giving" hidden><span>Share my runs to train an AI<small> Turning this off deletes what you sent</small></span><input type="checkbox" id="give"></label>
 <div id="binds"></div><div class="row"><button id="ready">Done</button><button id="tune">Move Jump and Boost</button><button id="reset">Reset</button></div></dialog>
+<dialog id="may" aria-labelledby="mayT"><h2 id="mayT">Help teach an AI to ski?</h2>
+<p>If you allow it, Aurora sends how you skied after each run: which mountain, and when you turned, changed speed, jumped or used the booster. It trains an AI skier.</p>
+<p>Your runs carry a random number, not your name, email or account. The game is the same if you say no. You can change this in Settings, and turning it off deletes what you sent. <a id="mayP" target="_blank" rel="noopener">Privacy</a></p>
+<p>If you are under 13, ask a parent to choose.</p><div class="row"><button id="no">Don't allow</button><button id="yes">Allow</button></div></dialog>
 <dialog id="tuner" aria-labelledby="yours"><div><b id="yours">Your buttons</b><p>Drag Jump and Boost to where your thumbs are. To turn, slide a thumb anywhere else.</p>
 <label>Button size<input type="range" id="size" min=".75" max="1.4" step=".05"></label><label>Clearer buttons<input type="range" id="see" min=".2" max="1" step=".05"></label><div class="row"><button id="done">Done</button><button id="plain">Reset</button></div></div></dialog>
 <script>/*CORE*/</script>

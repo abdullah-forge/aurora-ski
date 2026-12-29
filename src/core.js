@@ -185,4 +185,19 @@ class Run {
     this.press('jump', jump); this.press('boost', this.boosting ? this.fuel > .03 : this.fuel > .55 && Math.abs(this.steer) < .6);
   }
 }
-if (typeof module !== 'undefined') module.exports = { STEP, STARTS, season, RULES, Run, Curve, rng, dayNumber };
+// A run as nothing but its input: every change of what is pressed, and for how many steps it stays. The rules make the whole run again from it (Tape.play).
+class Tape {
+  constructor(run) { this.run = run; this.bytes = []; this.now = -1; this.k = 0; }
+  mark() {                                                   // after the input is set and before run.step(). Steering is kept in hundredths, and the run gets the same rounded value, or it could not be made again
+    const r = this.run, s = Math.round(r.steer * 100); r.steer = s / 100; const edge = r.wantJump === r.R.early, now = (r.up | r.down << 1 | r.jumpKey << 2 | r.boostKey << 3 | r.led << 4 | edge << 5) << 8 | s + 128;   // edge: jump was pressed anew in this very step, and perhaps let go in it too
+    if (edge || now !== this.now) { this.cut(); this.now = now; } this.k++;
+  }
+  cut() { let k = this.k; if (!k) return; while (k > 127) { this.bytes.push(k & 127 | 128); k >>= 7; } this.bytes.push(k, this.now >> 8, this.now & 255); this.k = 0; }
+  static play(run, b, each) {                                // each(run): after the input is set, before the step
+    for (let i = 0; i < b.length && !run.dead;) {
+      let k = 0, at = 0; while (b[i] > 127) { k |= (b[i++] & 127) << at; at += 7; } k |= b[i++] << at; const f = b[i++], s = b[i++] - 128;
+      for (; k > 0 && !run.dead; k--) { run.steer = s / 100; run.up = !!(f & 1); run.down = !!(f & 2); run.led = !!(f & 16); if (f & 32) { run.press('jump', false); run.press('jump', true); } run.press('jump', !!(f & 4)); run.press('boost', !!(f & 8)); each?.(run); run.step(); }
+    } return run;
+  }
+}
+if (typeof module !== 'undefined') module.exports = { STEP, STARTS, season, RULES, Run, Tape, Curve, rng, dayNumber };

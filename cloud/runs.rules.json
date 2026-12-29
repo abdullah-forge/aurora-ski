@@ -1,0 +1,26 @@
+{
+  "rules": {
+    // Runs that players share to train an AI skier, in a database of their own so that they can never fill up the leaderboard's.
+    // Nobody can read anything here, only the owner of the project in the Firebase console. Set "open" to true in the console to take runs, and to false to stop at once.
+    "runs": {
+      // A random number made on the player's device. Whoever knows it, and that is only this device, may delete everything under it.
+      "$who": {
+        ".write": "$who.matches(/^[0-9a-f]{32}$/) && !newData.exists()",
+        "$run": {
+          ".write": "root.child('open').val() === true && $who.matches(/^[0-9a-f]{32}$/) && $run.matches(/^[0-9a-f]{12}$/) && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['v', 'rules', 'seed', 'from', 'gentle', 'touch', 'n', 'm', 't'])",
+          "v": { ".validate": "newData.val() === 1" },
+          "rules": { ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{8}$/)" },
+          "seed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000000000 && newData.val() % 1 === 0" },
+          "from": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 === 0" },
+          "gentle": { ".validate": "newData.val() === 0 || newData.val() === 1" },
+          "touch": { ".validate": "newData.val() === 0 || newData.val() === 1" },
+          "n": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+          "m": { ".validate": "newData.isNumber() && newData.val() >= 100 && newData.val() <= 60000 && newData.val() % 1 === 0" },
+          "t": { ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().matches(/^[A-Za-z0-9+\\/]+=*$/)" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

@@ -144,3 +144,12 @@ test('golden crystals stand beside the safe line, never inside something, and le
   assert.ok(gold / metres * 1000 > 1 && gold / metres * 1000 < 4, 'one to four on a thousand metres: ' + gold / metres * 1000);
   const r = steady(() => {}, 1); r.items = []; r.ramps = []; r.fuel = .2; r.sparks = [{ x: r.x + 3, z: r.z, y: r.y + 10, id: .5, on: true, gold: true }]; r.step(); assert.equal(r.fuel, 1); assert.equal(r.gold, 1);
 });
+
+test('a run can be made again from its input alone', () => {
+  const { Tape } = require('../src/core.js');
+  const hands = [r => r.bot(), r => { r.steer = Math.sin(r.n / 37) * .83; r.led = r.n % 500 < 200; r.up = r.n % 90 < 40; r.down = r.n % 700 > 660; r.press('jump', r.n % 130 < 9); r.press('boost', r.n % 400 < 90); }, r => { r.steer = 0; r.press('jump', false); r.press('jump', r.n % 60 < 50); }, r => { r.steer = 0; if (r.n % 70 === 0) r.press('jump', true); r.press('jump', false); }];   // the last two press again, or press and let go, within one step
+  for (const [i, hand] of hands.entries()) for (const from of [0, 4]) {
+    const a = new Run(40 + i, RULES, from), t = new Tape(a); while (!a.dead && a.time < 200) { hand(a); t.mark(); a.step(); } t.cut();
+    const b = Tape.play(new Run(40 + i, RULES, from), t.bytes); assert.deepEqual([b.x, b.y, b.z, b.n, b.crashes, b.fuel, b.dead], [a.x, a.y, a.z, a.n, a.crashes, a.fuel, a.dead]);
+  }
+});

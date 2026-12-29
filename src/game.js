@@ -1,4 +1,5 @@
 // Input, sound and screens. The rules are in core.js, the 3D world in scene.js, what moves by itself in motion.js.
+const RUNS = '/*RUNS*/';                               // where runs go that players share
 const $ = id => document.getElementById(id), cv = $('cv');
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const APPLE = /Apple/.test(navigator.vendor); let ask = null;   // Safari and other iPhone browsers; the browser's own install question
@@ -20,14 +21,14 @@ const nextWear = () => { const w = WEARS[rank(save.sum) + 1]; return w ? `New ou
 function start(newSeed, isDaily, from = 0) {
   if (newSeed !== seed) far = isDaily ? bestOn(newSeed) : 0; leg = from - 1; saidAt = -9; turned = '';
   seed = newSeed; daily = isDaily; run = new Run(seed, save.low > 1 && isDaily != null ? GENTLE : RULES, from); const top = isDaily == null ? 0 : isDaily ? bestOn(seed) : save.top; run.goal = top > 60 ? run.x0 + top * 10 : 0;   // goal: a ribbon across the run where your best one ended
-  prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = burn = 0; drop(true); newMountain(run); born = clock; lift = run.x;
+  tape = null; prev = { x: run.x, y: run.y, z: run.z }; spray = []; chunks = []; strikes = []; nextBolt = clock + 2; acc = burn = 0; drop(true); newMountain(run); born = clock; lift = run.x;
   run.hi = save.met[5] ? run.way.map(() => -200) : []; run.news = []; if (isDaily == null) run.way.fill(0);   // hi: when each one saw you (when you know all six, they come along from the start); news: new friends. The demo shows the farthest season you have reached and no places, so it gives nothing away
 }
-let chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
+let tape = null, chunks = [], strikes = [], nextBolt = 0;             // broken pieces in the air, lightning around you, and when it strikes next
 let trial = false;                                    // a better picture is being tried again
 function begin(isDaily, again, from) {
   load(); const up = best >= 0 && level > best && !gl.isContextLost(); trial = up || trial && clock < 4; if (up) { level--; slow = was = 0; targets(); }   // after a slow moment the picture climbs back, one step a run
-  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
+  start(isDaily ? dayNumber() : again ? seed : Math.random() * 1e9 | 0, isDaily, isDaily ? 0 : again ? run.from : from); if (RUNS && save.give) tape = new Tape(run); lane = null; state = 'play'; screen(); cv.focus({ preventScroll: true }); wake(); guard();
 }
 function tally(end) {                                  // the metres so far count, also at a pause: a phone may close a paused game
   const s = run.score; load(); save.sum += s - (run.paid || 0); run.paid = s;
@@ -39,7 +40,7 @@ function tally(end) {                                  // the metres so far coun
 }
 function finish() {
   guard(home);
-  state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
+  state = 'over'; overAt = clock; lostAt = performance.now(); taps = taps.filter(e => lostAt - e.timeStamp < 2e3); rest = RETRY; tally(1); give(); far = Math.max(far, run.x / 10, bestOn(seed)); tone(98, .6, .2, 'triangle', 40); screen(); askNew(); if (save.on) cloud('sync');
 }
 const m = n => n.toLocaleString('en') + ' m';
 // the places: name, what we say about it before you have been there, and who waits there
@@ -242,7 +243,7 @@ for (const i of [2, 3, 4]) $('s' + i).onclick = () => press(false, false, i);
 const tweak = what => { load(); save.set = what && { ...save.set, ...what }; store(); rebind(); loud(); }; let wait = '';   // wait: the action that is waiting for its new key
 const NAMES = { left: 'Turn left', right: 'Turn right', up: 'Faster', down: 'Slower', jump: 'Jump', boost: 'Booster' };
 function sheet() {
-  const s = save.set || {}; $('turn').value = sense(); $('flip').checked = !!s.flip; $('shake').checked = s.shake !== 0; $('vol').value = s.vol ?? 1; $('fx').value = s.fx ?? 1; $('tune').hidden = !touch;
+  const s = save.set || {}; $('turn').value = sense(); $('giving').hidden = !RUNS; $('give').checked = !!save.give; $('flip').checked = !!s.flip; $('shake').checked = s.shake !== 0; $('vol').value = s.vol ?? 1; $('fx').value = s.fx ?? 1; $('tune').hidden = !touch;
   $('binds').hidden = touch; $('binds').innerHTML = Object.keys(MAIN).map(a => `<span>${NAMES[a]} <small>${twins(a).length ? 'also ' + twins(a).map(cap1).join(', ') : ''}</small></span><button data-a="${a}"${wait === a ? ' class="wait">Press a key' : '>' + cap1(keyOf(a))}</button>`).join('') + '<p>P or Esc pauses, R restarts from a pause or after a run, M turns the sound off.</p>';
 }
 $('gear').onclick = () => { wait = ''; sheet(); $('set').showModal(); }; $('ready').onclick = () => $('set').close(); $('reset').onclick = () => { tweak(); wait = ''; sheet(); };
@@ -287,6 +288,21 @@ const early = () => {
   });
 };
 $('race').hidden = $('board').hidden = !CLOUD || !location.protocol.startsWith('http'); $('race').onclick = () => cloud('race'); $('board').onclick = () => cloud('open'); $('google').onclick = () => { stay = true; cloud('google', early()); }; if ($('board').hidden) save.on = 0;
+
+// --- runs that teach an AI skier. Only a player who said Allow sends any (save.give: 1 yes, 0 no, nothing: not asked yet), never a race. A run is its mountain and its input (Tape in core.js), under a random number (save.giver) that only this device knows. After a no, everything under that number is deleted, and the number is forgotten when that worked. RUNS is empty without `runs` in cloud/config.json: then nobody is asked
+const some = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => (v + 256).toString(16).slice(1)).join('');
+async function give() {
+  const t = tape, r = run; tape = null; if (!t || !save.give || r.score < 100) return; t.cut();
+  try {
+    const z = new Uint8Array(await new Response(new Blob([new Uint8Array(t.bytes)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let s = ''; for (const b of z) s += String.fromCharCode(b);
+    if (!save.giver) { load(); save.giver ||= some(16); store(); } if (!save.give) return;
+    await fetch(`${RUNS}/runs/${save.giver}/${some(6)}.json?print=silent`, { method: 'PUT', body: JSON.stringify({ v: 1, rules: '/*RULES*/', seed: r.seed, from: r.from, gentle: +(r.R === GENTLE), touch: +touch, n: r.n, m: r.score, t: btoa(s) }) });
+  } catch {}                                               // no internet or an old browser: this run is not sent, and the game goes on
+}
+async function forget() { if (!RUNS || save.give || !save.giver) return; const id = save.giver; try { if ((await fetch(`${RUNS}/runs/${id}.json`, { method: 'DELETE' })).ok) { load(); if (!save.give && save.giver === id) { delete save.giver; store(); } } } catch {} }   // tried again each time the game opens
+const allow = v => { load(); save.give = v; store(); if (!v) { tape = null; forget(); } };
+$('yes').onclick = () => { allow(1); $('may').close(); }; $('no').onclick = () => $('may').close(); $('may').onclose = () => { if (save.give == null) allow(0); cv.focus(); };   // closed without an answer is a no
+$('give').onchange = e => allow(+e.target.checked); $('mayP').href = '/*PRIVACY*/';
 
 // --- install as an app: Android and laptops ask through the browser; Apple has no such question, so we say where the menu is
 onbeforeinstallprompt = e => { e.preventDefault(); ask = e; if (state !== 'play') screen(); };
@@ -387,7 +403,7 @@ function frame(now) {
   }
   while (acc >= STEP) {
     acc -= STEP; if (state !== 'play' && state !== 'title') continue;
-    if (state === 'title') { run.bot(); if (shop >= 0) { run.press('boost', false); for (const g of run.sparks) g.on = 0; } } else drive();
+    if (state === 'title') { run.bot(); if (shop >= 0) { run.press('boost', false); for (const g of run.sparks) g.on = 0; } } else { drive(); tape?.mark(); }
     prev = { x: run.x, y: run.y, z: run.z }; run.step(); effects(); if (state === 'play') learn();
     if (state === 'title' && (run.dead || run.x > STARTS[Math.max(1, run.from) + 1] - 2700)) start(run.seed + 1, undefined, save.sea); else if (run.dead) finish();   // the demo stops before the next season comes into sight
   }
@@ -403,6 +419,7 @@ if (gl) {
   new ResizeObserver(() => { targets(); slow = 0; pads(); fit(); draw(state === 'over' ? 1 : acc / STEP, 0); }).observe(cv); screen(); cv.focus({ preventScroll: true }); wake();
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); gone = performance.now(); document.body.classList.remove('lit'); pause(); }); cv.addEventListener('webglcontextrestored', () => { boot(); wake(); });
 } else screen();
+if (RUNS && gl) save.give == null ? $('may').showModal() : forget();   // here, because what hides the page under a window must be watching already
 requestAnimationFrame(() => performance.mark('playable'));
 
 // sw.js keeps the page for offline play. Browsers allow it only on https or localhost. It asks for a new version at once, each time the game opens or comes back to the screen: a phone may never close a game, and stops it before Chrome's own later question. With no internet it asks again every 15 seconds
