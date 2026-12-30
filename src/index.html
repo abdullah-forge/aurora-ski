@@ -65,6 +65,7 @@ kbd{font:600 .85em system-ui,sans-serif;display:inline-block;min-width:1.9em;pad
 .low #bb{transform:translate(calc(-8px - 92px*var(--k)),calc(30px + 92px*var(--k)))}
 #panel{top:max(9vh,64px,env(safe-area-inset-top) + 56px);width:min(620px,100%);padding:0 max(20px,env(safe-area-inset-right)/var(--z)) calc(env(safe-area-inset-bottom)/var(--z)) max(20px,5vw/var(--z),env(safe-area-inset-left)/var(--z))}
 h1{font-size:clamp(44px,9vmin,80px);line-height:1;margin:0 0 12px;font-weight:750;letter-spacing:-.025em}
+.title h1:after{content:attr(data-eve);display:block;font-size:26px;letter-spacing:0;padding-top:6px;color:#ffd98a}
 #panel p{margin:0 0 6px;max-width:46ch;text-wrap:pretty}
 #l3{background:var(--ink);color:#0b1526;font-weight:700;border-color:var(--ink);padding:0 28px;min-height:clamp(48px,7vh,52px);font-size:20px;margin:10px 0 0}#panel .row button:not(#google){color:var(--dim)}
 @media(hover:hover){#l3:hover{background:#fff}}

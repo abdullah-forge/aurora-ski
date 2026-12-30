@@ -8,7 +8,7 @@ Ski down a mountain through winter, spring, summer and autumn, and stay ahead of
 
 Carve between trees, rocks and snow fences, jump over logs, fly off ramps. A hard turn costs a little speed and throws up snow. Brushing a tree makes you stumble; hitting it square is a crash. Crystals and long flights fill your booster, a golden crystal fills it at once, and the booster breaks through anything. Every flight paints the sky, and at the end you see the whole picture.
 
-Every season has its own danger on the run too: streams to jump (two low notes and an orange hint come first), fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point.
+Every season has its own danger on the run too: streams to jump (two low notes and an orange hint come first), fires whose hot air lifts you, wind and lightning. A season you have reached becomes a starting point. From 31 December to 2 January the title wishes you a happy new year and fireworks go up over the mountains.
 
 The metres of all your runs add up. At 10,000, 15,000, 25,000 and 35,000 m you get a new outfit, in the middle of the run: a wool hat, a speed suit, a fox suit and a space suit. The Outfit button on the title changes what you wear; an outfit you do not have yet is locked and shows only as a dark shape. In a race your friends see it too, with the jacket in the colour of your place in the room.
 
@@ -71,7 +71,7 @@ Needs only Node. Nothing to install.
     node tools/build.js     # src/ -> dist/index.html
     npm test                # tests of the rules and the movement
     node tools/sim.js       # how long different players last
-    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, settings and keys, places, seasons, outfits, picture to share, panels, odd windows (uses installed Chrome)
+    node tools/app-check.js # install, offline, updates, controls, sharp picture, sound, notch, settings and keys, places, seasons, outfits, picture to share, panels, New Year, odd windows (uses installed Chrome)
     node tools/rules-check.js # what the database of the leaderboard and the races allows (needs Java and Firebase's database emulator)
     node tools/race-sim.js  # hundreds of races without a browser: how long they last, who is caught first, how often the lead changes
     node tools/race-check.js  # a race between three and six players with a mobile connection (the same)

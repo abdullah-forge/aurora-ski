@@ -594,6 +594,8 @@ function render(s) {
   } else raft = [];
   for (const p of s.puffs) if (p.c && p.c[1] > 1) gems.push(p.x - ox, p.y - oy, p.z, 1.7 * p.t / p.life, p.t * 9 + p.id, p.c[0] > 1 ? 2 : 0); else puffs.push([p.x - ox, p.y - oy, p.z, p.r, ...(p.c || DUST[sea]), p.id + Math.min(.95, p.t / p.life) * p.a, ...(s.calm ? [0, 0, 0] : [p.vx - s.vx, p.vy - s.vy, p.vz - s.vz].map(v => v * .011))]);   // drawn as long as they move while the shutter of a camera is open
   puffs.sort((a, b) => dot(b, F) - dot(a, F));
+  // New Year: three fireworks in turn, one a second, over the right half of the view, where no words are. They open fast, slow down in the air, sink and fade; each spark is drawn as long as it moves. Not for people who asked for less motion. The lightest picture has half the sparks
+  if (s.eve && !s.calm) for (let k = 0; k < 3; k++) { const n = (T + 9 | 0) - k, u = (T + 9 - n) / 3, e = 1 - Math.exp(-5 * u), hue = HUES[n % 5].map(v => v * 7 * e + .3), mid = add(eye, [900, 900 * (F[1] + ty * (.5 + .4 * hash(n, 1))) - 80 * u * u, 800 * tx * hash(n, 2)]); for (let i = 0; i < 100; i += LEVELS[level].ms ? 1 : 2) { const d = unit([i / 25 - 2, Math.sin(i * 2.4), Math.cos(i * 2.4)]); puffs.push([...add(mid, d, e * (80 + 40 * hash(n, 3))), 3, ...hue, i + .95 * (1 - u), ...d.map(v => v * 40 * (1 - e))]); } }
 
   // light behind the skier: two ribbons that open like wings, from every flight and from the booster
   if (s.dt > 0) { if ((s.air && alt > 12 || s.boosting) && !(s.over > 0)) ribbon.push({ x: s.x, y: s.y, z: s.z, t: T, a: s.boosting ? 1.2 : Math.min(1, alt / 40), c: HUES[s.combo], go: true }); else if (ribbon.length) ribbon[ribbon.length - 1].go = false; } while (ribbon.length && T - ribbon[0].t > 1.1) ribbon.shift();
